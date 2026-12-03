@@ -23,7 +23,7 @@ if(WIN32)
 endif()
 
 # Everything that does not need SDL: formats, decoders, frame buffer, text, screen layer, game state.
-add_library(biingcore STATIC src/fixes.c src/assets.c src/gfx.c src/program.c src/text.c src/dulog.c src/game.c src/ranking.c src/world.c src/sim.c src/sim_ai.c src/sim_patients.c src/sim_staff.c src/sim_rooms.c src/sim_schedule.c src/sim_news.c src/sim_news_gen.c src/sim_player.c src/sim_books.c src/estate.c src/estate_ui.c src/personnel.c src/personnel_ui.c src/rooms.c src/rooms_ui.c src/depts.c src/depts_ui.c src/prices.c src/prices_ui.c src/purchase.c src/purchase_ui.c src/bank.c src/bank_ui.c src/report.c src/advice.c src/newspaper.c src/reports_ui.c src/support.c src/support_ui.c src/sim_thugs.c src/garage.c src/sim_race.c src/garage_ui.c src/desktop.c src/desktop_ui.c src/mixer.c src/music.c src/midi.c src/cdaudio.c src/sound.c src/room_sound.c src/sheet.c src/intro.c src/intro_pre.c src/intro_relo.c src/intro_bint.c src/vpx.c src/tutorial.c src/startup.c)
+add_library(biingcore STATIC src/fixes.c src/assets.c src/gfx.c src/program.c src/text.c src/dulog.c src/game.c src/ranking.c src/world.c src/sim.c src/sim_ai.c src/sim_patients.c src/sim_staff.c src/sim_rooms.c src/sim_schedule.c src/sim_news.c src/sim_news_gen.c src/sim_player.c src/sim_books.c src/estate.c src/estate_ui.c src/personnel.c src/personnel_ui.c src/rooms.c src/rooms_ui.c src/depts.c src/depts_ui.c src/prices.c src/prices_ui.c src/purchase.c src/purchase_ui.c src/bank.c src/bank_ui.c src/report.c src/advice.c src/newspaper.c src/reports_ui.c src/support.c src/support_ui.c src/sim_thugs.c src/garage.c src/sim_race.c src/garage_ui.c src/desktop.c src/desktop_ui.c src/mixer.c src/music.c src/midi.c src/cdaudio.c src/sound.c src/room_sound.c src/sheet.c src/intro.c src/intro_pre.c src/intro_relo.c src/intro_bint.c src/vpx.c src/tutorial.c src/startup.c src/pointer.c)
 target_include_directories(biingcore PUBLIC src)
 target_sources(biingcore PRIVATE src/staff_record.c src/control.c src/inspector.c)
 if(BIING_RECORD_CHECKS)
@@ -34,7 +34,13 @@ if(UNIX AND NOT APPLE)
 endif()
 
 find_package(SDL3 REQUIRED CONFIG)
-add_executable(biing src/main.c src/viewer.c src/midi_host.c)
+if(ANDROID)
+  add_library(biing SHARED src/main.c src/viewer.c src/midi_host.c src/portable.c)
+  set_target_properties(biing PROPERTIES OUTPUT_NAME main) # SDL's activity loads libmain.so
+  target_link_libraries(biing PRIVATE log android)
+else()
+  add_executable(biing src/main.c src/viewer.c src/midi_host.c src/portable.c)
+endif()
 target_link_libraries(biing PRIVATE biingcore SDL3::SDL3)
 # MIDI music to the host (midi_host.c, SND-9): only the window build links the platform's MIDI libraries, so biingcore
 # and the tests stay free of them.
@@ -62,7 +68,16 @@ target_link_libraries(biing-check PRIVATE biingcore)
 add_executable(biing-save src/savetool.c)
 target_link_libraries(biing-save PRIVATE biingcore)
 
+# Cross builds and packages need only the game itself.
+option(BIING_TESTS "Build the test programs" ON)
+if(NOT BIING_TESTS)
+  return()
+endif()
+
 enable_testing()
+add_executable(test_pointer tests/test_pointer.c)
+target_link_libraries(test_pointer PRIVATE biingcore)
+add_test(NAME pointer COMMAND test_pointer)
 add_executable(test_assets tests/test_assets.c)
 target_link_libraries(test_assets PRIVATE biingcore)
 add_test(NAME assets COMMAND test_assets)
@@ -72,6 +87,10 @@ target_include_directories(test_loader_io PRIVATE src)
 target_compile_definitions(test_loader_io PRIVATE fopen=loader_test_fopen fclose=loader_test_fclose
     fseek=loader_test_fseek ftell=loader_test_ftell fread=loader_test_fread malloc=loader_test_malloc
     calloc=loader_test_calloc free=loader_test_free getenv=loader_test_getenv atexit=loader_test_atexit)
+if(NOT MSVC)
+  # a fortified libc (Ubuntu) would call __fread_chk past the test's substitutes
+  target_compile_options(test_loader_io PRIVATE -U_FORTIFY_SOURCE)
+endif()
 add_test(NAME loader_io COMMAND test_loader_io)
 add_test(NAME map_log_alloc_first COMMAND test_loader_io 1)
 add_test(NAME map_log_alloc_second COMMAND test_loader_io 2)
@@ -102,7 +121,7 @@ target_link_libraries(test_savetool PRIVATE biingcore)
 add_test(NAME savetool COMMAND ${CMAKE_COMMAND} -DDRIVER=$<TARGET_FILE:test_savetool>
     -DFIXTURE=${CMAKE_CURRENT_BINARY_DIR}/savetool-fixture -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_savetool.cmake)
 # Real headless entry point with synthetic frame/open callbacks and a portable failing trace stream.
-add_executable(test_shot tests/test_shot.c src/main.c src/midi_host.c)
+add_executable(test_shot tests/test_shot.c src/main.c src/midi_host.c src/portable.c)
 target_compile_definitions(test_shot PRIVATE SDL_MAIN_HANDLED main=shot_main biing_open=shot_test_open
     biing_close=shot_test_close biing_frame=shot_test_frame biing_interrupt=shot_test_interrupt fopen=shot_test_fopen
     startup_open=shot_test_startup_open startup_advance=shot_test_startup_advance)
@@ -115,7 +134,7 @@ add_test(NAME window_focus COMMAND test_shot window-focus)
 set_tests_properties(window_input window_mouse window_focus PROPERTIES TIMEOUT 15
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;BIING_MIDI_OUT=none;BIING_FIXES=off")
 # Real window audio submission and device consumption, with synthetic game/startup sound only.
-add_executable(test_window_audio tests/test_window_audio.c src/main.c src/midi_host.c)
+add_executable(test_window_audio tests/test_window_audio.c src/main.c src/midi_host.c src/portable.c)
 target_compile_definitions(test_window_audio PRIVATE SDL_MAIN_HANDLED main=audio_test_main
     biing_open=audio_test_open biing_close=audio_test_close biing_frame=audio_test_frame
     biing_interrupt=audio_test_interrupt startup_open=audio_test_startup_open

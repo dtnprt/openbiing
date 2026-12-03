@@ -1,0 +1,92 @@
+#!/bin/bash
+# Portable builds of the engine: one self-contained program per platform that looks for the player's game folder
+# next to itself (engine/src/portable.h). No game files go into any package.
+#
+#   packaging/portable/build.sh linux|windows|android|switch|all
+#
+# Linux, Windows and Switch build inside containers (podman or docker); Android uses a local SDK and NDK
+# (ANDROID_HOME, ANDROID_NDK_HOME). macOS is built on a Mac: packaging/portable/macos.sh.
+# Downloads are cached in extracted/portable/dl, results land in extracted/portable/out.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+ROOT=$PWD
+WORK=$ROOT/extracted/portable
+DL=$WORK/dl
+OUT=$WORK/out
+SDL_VERSION=3.4.22
+SDL_URL=https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION
+SDL_SWITCH_COMMIT=c329016c0e338ab4397ad930f83330c9fe058348 # devkitPro/SDL, branch switch-sdl-3.4
+VERSION=${BIING_VERSION:-portable-$(git rev-parse --short HEAD 2>/dev/null || echo dev)}
+ENGINE=${CONTAINER_ENGINE:-$(command -v podman || command -v docker || true)}
+mkdir -p "$DL" "$OUT"
+
+fetch() { # file sha256
+    if [ ! -f "$DL/$1" ]; then curl -sSfL -o "$DL/$1.part" "$SDL_URL/$1" && mv "$DL/$1.part" "$DL/$1"; fi
+    echo "$2  $DL/$1" | sha256sum --check --quiet
+}
+
+in_container() { # image script
+    [ -n "$ENGINE" ] || { echo "needs podman or docker" >&2; exit 1; }
+    "$ENGINE" run --rm -v "$ROOT:/src" -w /src "$1" bash -euo pipefail "/src/packaging/portable/$2"
+}
+
+notes() { # folder
+    cp LICENSE COPYING.txt packaging/portable/PLAYING.txt "$1/"
+    cp "$DL/SDL-LICENSE.txt" "$1/SDL-LICENSE.txt"
+}
+
+sdl_source() {
+    fetch SDL3-$SDL_VERSION.tar.gz 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+    tar -xzf "$DL/SDL3-$SDL_VERSION.tar.gz" -O SDL3-$SDL_VERSION/LICENSE.txt > "$DL/SDL-LICENSE.txt"
+}
+
+linux() {
+    sdl_source
+    in_container docker.io/library/ubuntu:22.04 in-linux.sh
+    local d=$WORK/stage/Biing-linux-x86_64
+    rm -rf "$d" && mkdir -p "$d/game"
+    cp "$WORK/linux/biing" "$d/biing"
+    notes "$d"
+    tar -C "$WORK/stage" -czf "$OUT/Biing-$VERSION-linux-x86_64.tar.gz" Biing-linux-x86_64
+}
+
+windows() {
+    sdl_source
+    fetch SDL3-devel-$SDL_VERSION-mingw.tar.gz ae41d22d9ce52214e9d691415caaa1205d9e3eedd0a903a87b0202dba73975c0
+    rm -rf "$WORK/windows-sdl" && mkdir -p "$WORK/windows-sdl"
+    tar -xzf "$DL/SDL3-devel-$SDL_VERSION-mingw.tar.gz" -C "$WORK/windows-sdl"
+    in_container docker.io/library/ubuntu:24.04 in-windows.sh
+    local d=$WORK/stage/Biing-windows-x86_64
+    rm -rf "$d" && mkdir -p "$d/game"
+    cp "$WORK/windows/biing.exe" "$d/Biing.exe"
+    cp "$WORK/windows-sdl/SDL3-$SDL_VERSION/x86_64-w64-mingw32/bin/SDL3.dll" "$d/"
+    notes "$d"
+    rm -f "$OUT/Biing-$VERSION-windows-x86_64.zip"
+    (cd "$WORK/stage" && python3 -m zipfile -c "$OUT/Biing-$VERSION-windows-x86_64.zip" Biing-windows-x86_64)
+}
+
+switch() {
+    sdl_source
+    [ -d "$DL/SDL-switch" ] || git clone -q --branch switch-sdl-3.4 https://github.com/devkitPro/SDL.git "$DL/SDL-switch"
+    git -C "$DL/SDL-switch" checkout -q $SDL_SWITCH_COMMIT
+    in_container docker.io/devkitpro/devkita64:latest in-switch.sh
+    local d=$WORK/stage/switch-card
+    rm -rf "$d" && mkdir -p "$d/switch/biing/game"
+    cp "$WORK/switch/biing.nro" "$d/switch/biing/biing.nro"
+    notes "$d/switch/biing"
+    rm -f "$OUT/Biing-$VERSION-switch.zip"
+    (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-switch.zip" switch)
+}
+
+android() {
+    sdl_source
+    fetch SDL3-devel-$SDL_VERSION-android.zip 803fe14168ce74c638b16a1188d845e893cc52f934795af4cd934861907c3907
+    DL=$DL WORK=$WORK OUT=$OUT VERSION=$VERSION SDL_VERSION=$SDL_VERSION bash packaging/portable/android.sh
+}
+
+case "${1:-}" in
+    linux|windows|switch|android) "$1" ;;
+    all) linux; windows; android; switch ;;
+    *) echo "usage: $0 linux|windows|android|switch|all" >&2; exit 2 ;;
+esac
+ls -l "$OUT"

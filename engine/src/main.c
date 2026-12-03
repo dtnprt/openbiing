@@ -78,6 +78,7 @@
 #include "game.h"
 #include "inspector.h"
 #include "midi_host.h"
+#include "portable.h"
 #include "startup.h"
 
 #define DISPLAY_H 480
@@ -589,8 +590,7 @@ static void run_start_window(Biing *b, SDL_Window *win, SDL_Renderer *ren, SDL_T
     float fx = 0, fy = 0; /* mouse motion not yet handed over, in mickeys */
     while (g_intro && !b->quit) {
         SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            SDL_ConvertEventToRenderCoordinates(ren, &ev);
+        while (portable_poll(win, ren, &ev)) {
             if (ev.type == SDL_EVENT_QUIT) b->quit = 1;
             if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST) g_in.left = g_in.right = 0;
             if (ev.type == SDL_EVENT_MOUSE_MOTION) { /* the tutorial's pointer: 1 mickey = half a display pixel */
@@ -643,7 +643,8 @@ static int run_window(Biing *b, int intro, int inspect) {
     SDL_Window *win;
     SDL_Renderer *ren;
     int window_scale = inspect ? 1 : 2; /* Leave room beside the companion browser. */
-    if (!SDL_CreateWindowAndRenderer("Biing!", SCREEN_W * window_scale, DISPLAY_H * window_scale, SDL_WINDOW_RESIZABLE, &win, &ren)) {
+    if (!SDL_CreateWindowAndRenderer("Biing!", SCREEN_W * window_scale, DISPLAY_H * window_scale,
+                                     PORTABLE_HANDHELD ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_RESIZABLE, &win, &ren)) {
         fprintf(stderr, "[FAIL] window: %s\n", SDL_GetError());
         return 1;
     }
@@ -652,7 +653,7 @@ static int run_window(Biing *b, int intro, int inspect) {
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, SCREEN_W, DISPLAY_H);
     SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
     SDL_HideCursor();
-    SDL_StartTextInput(win);
+    if (!PORTABLE_HANDHELD) SDL_StartTextInput(win); /* handhelds: opened on demand (portable.h) */
     static uint32_t display[SCREEN_W * DISPLAY_H];
     /* MIDI music (SOUND.CFG MCARD ROL or GM): the driver's messages go to the host's synthesizer, or to the output
      * BIING_MIDI_OUT names ("list" prints the outputs, "none" plays none); the window build only (midi_host.h) */
@@ -697,8 +698,7 @@ static int run_window(Biing *b, int intro, int inspect) {
             }
         }
         SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            SDL_ConvertEventToRenderCoordinates(ren, &ev);
+        while (portable_poll(win, ren, &ev)) {
             if (ev.type == SDL_EVENT_QUIT) b->quit = 1;
             /* A release can occur in another application after focus loss. Mouse leave alone
              * must not cancel a hold, since the host can capture a drag outside the window. */
@@ -800,7 +800,17 @@ static int usage(const char *prog) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 2) return usage(argv[0]);
+    /* started without a game folder (a double click, a phone or the Switch): look for it (portable.h) */
+    static char found[1200];
+    static char *args[16];
+    if (argc < 2 || !strncmp(argv[1], "--", 2)) {
+        if (portable_find_game(found, sizeof found)) return usage(argc > 0 ? argv[0] : "biing");
+        int n = 0;
+        args[n++] = argc > 0 ? argv[0] : found;
+        args[n++] = found;
+        for (int i = 1; i < argc && n < 15; i++) args[n++] = argv[i];
+        argc = n, argv = args;
+    }
     if (argc >= 3 && SDL_strcmp(argv[2], "--view") == 0) return view_main(argv[1]);
     int shot = argc >= 4 && SDL_strcmp(argv[2], "--shot") == 0, intro = 1, all_fixes = 0;
     int control = 0, control_visible = 0, inspect = 0;

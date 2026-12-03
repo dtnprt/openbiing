@@ -1,0 +1,20 @@
+Biing! engine, portable build
+=============================
+
+This is the engine only. It needs the files of YOUR OWN copy of Biing! (German disk version 1.4, or the German or
+English GOG CD edition), prepared once with tools/setup_game.py or tools/play.py --prepare-only from the source
+tree: that gives a folder containing BIPRO.EXE and DATA. Copy that folder, named "game", to:
+
+  Windows, Linux   next to the program (the empty "game" folder in this package)
+  macOS            next to Biing.app
+  Android          Android/data/org.biingengine.biing/files/game   (start the app once, then copy by USB or adb)
+  Switch           sdmc:/switch/biing/game
+
+Saved games are written into game/GAMES. Keep that folder when you replace the program.
+
+Controls
+  Mouse            as in the original; F11 toggles full screen (desktop)
+  Touch            the finger is the mouse; tap with three fingers for the on-screen keyboard
+  Gamepad/Joy-Con  left stick moves, d-pad moves slowly, A click, B right click, Y keyboard, Minus+Plus quit
+
+Source code: GPL-3.0, see LICENSE. SDL3: zlib license, see SDL-LICENSE.txt.
