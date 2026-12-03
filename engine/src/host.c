@@ -82,6 +82,9 @@ static void toggle_keyboard(SDL_Window *win) {
 
 static ViewLayout view;
 static int have_view;
+static int by_finger = PORTABLE_HANDHELD;
+
+int portable_pointer_hidden(void) { return by_finger; }
 
 void portable_set_view(const ViewLayout *layout) {
     have_view = layout != NULL;
@@ -119,6 +122,7 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP: {
         int down = ev->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+        by_finger = 0;
         SDL_GamepadButton b = (SDL_GamepadButton)ev->gbutton.button;
         /* buttons by their printed letter where the pad has one (the Switch's A is on the right) */
         SDL_GamepadButtonLabel label = pad ? SDL_GetGamepadButtonLabel(pad, b) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
@@ -140,6 +144,7 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
         SDL_RenderCoordinatesFromWindow(ren, ev->tfinger.x * (float)w, ev->tfinger.y * (float)h, &x, &y);
         place(&x, &y); /* without a logical presentation these were window pixels */
         if (ev->type == SDL_EVENT_FINGER_DOWN) {
+            by_finger = 1;
             if (++fingers == 3) toggle_keyboard(win);
             if (!have_finger && fingers == 1) {
                 have_finger = 1, mouse_finger = ev->tfinger.fingerID;
@@ -159,12 +164,15 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
     }
     case SDL_EVENT_MOUSE_MOTION:
         if (ev->motion.which == SDL_TOUCH_MOUSEID) return 1;
+        by_finger = 0;
         ptr.x = ev->motion.x, ptr.y = ev->motion.y; /* the pad continues from the real mouse */
         sent_x = ptr.x, sent_y = ptr.y;
         return 0;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
-        return ev->button.which == SDL_TOUCH_MOUSEID;
+        if (ev->button.which == SDL_TOUCH_MOUSEID) return 1;
+        by_finger = 0;
+        return 0;
     case SDL_EVENT_KEY_DOWN:
         if (ev->key.key == SDLK_F11 && !PORTABLE_HANDHELD) {
             SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
@@ -192,7 +200,7 @@ static void steer(Uint64 now) {
                   SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) * DPAD_SPEED;
     dy += (float)(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) -
                   SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP)) * DPAD_SPEED;
-    if (dx != 0 || dy != 0) pointer_move(&ptr, ptr.x + dx * dt, ptr.y + dy * dt), moved = 1;
+    if (dx != 0 || dy != 0) by_finger = 0, pointer_move(&ptr, ptr.x + dx * dt, ptr.y + dy * dt), moved = 1;
 }
 
 int portable_poll(SDL_Window *win, SDL_Renderer *ren, SDL_Event *ev) {

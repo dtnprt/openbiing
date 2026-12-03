@@ -1,0 +1,18 @@
+# TODO
+
+## Wünsche
+
+- [ ] **Asset-Extraktor:** Grafiken aus den eigenen Spieldateien exportieren (z. B. als PNG, mit Nummer, Position und
+  Palette, damit sie sich wieder zuordnen lassen).
+- [ ] **Mods:** Ersatzbilder laden, etwa hochskalierte oder mit KI hochgerechnete. Dafür muss das Fensterbild in
+  höherer Auflösung als 640 × 480 aufgebaut werden können; ohne Mod bleibt alles wie bisher.
+- [ ] **Editor für Skripte und Engine,** lauffähig unter Linux und Windows.
+
+## Offen aus den portablen Versionen
+
+- [ ] macOS-Paket bauen (Mac oder GitHub-Workflow; dafür muss `portable.yml` auf `main` liegen).
+- [ ] Switch-Paket auf einem Gerät testen.
+- [ ] MIDI-Musik unter Linux und Android.
+- [ ] Menüs mit den englischen und deutschen CD-Fassungen prüfen.
+
+Exportierte Grafiken und darauf aufbauende Mod-Bilder sind Spieldaten: Sie gehören nicht ins Git (siehe AGENTS.md).

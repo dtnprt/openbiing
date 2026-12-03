@@ -46,6 +46,10 @@ int mixer_volume(int s, int row, int stereo);
  * right (even bytes = left on the SB Pro is a guess, docs/sound.md, "Open"). */
 void mixer_render(Voice v[MIXER_VOICES], int stereo, int16_t *out, int n);
 
+/* The same voices without the original's 8-bit noise (a choice of the window build, not the original's sound):
+ * mixed in 16 bits at the same loudness, interpolated between source samples, clipped instead of wrapped around. */
+void mixer_render_clean(Voice v[MIXER_VOICES], int stereo, int16_t *out, int n);
+
 /* Output samples of the next 50 Hz tick: 434 or 435, so that 50 ticks give 21,739.13 samples (acc keeps the
  * remainder; start it at 0). */
 int mixer_tick_samples(uint32_t *acc);

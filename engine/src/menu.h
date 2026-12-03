@@ -10,23 +10,27 @@
 typedef struct {
     int view, filter; /* view.h */
     int skip_notice, skip_intro, skip_title; /* at the next start */
+    int clean_sound; /* at once (mixer.h) */
+    int background; /* the rooms' background sounds, at once (sound.h) */
+    int autosave;   /* autosave.h */
 } Settings;
 
-/* Lines "name value". A missing file or line leaves the default: VIEW_SLIGHT, FILTER_SHARP, nothing skipped. */
+/* Lines "name value". A missing file or line leaves the default: VIEW_SLIGHT, FILTER_SHARP, nothing skipped, clean sound with background sounds and autosave. */
 void settings_load(const char *path, Settings *s);
 int settings_save(const char *path, const Settings *s); /* 0 or -1 */
 
 enum { MENU_NONE = -1, MENU_FILE, MENU_OPTIONS, MENU_WINDOW, MENU_COUNT };
-enum { FILE_LOAD, FILE_SAVE, FILE_QUIT, FILE_ITEMS };
+enum { FILE_LOAD, FILE_SAVE, FILE_AUTO, FILE_PREVIOUS, FILE_QUIT, FILE_ITEMS };
 /* "Fenster": the VIEW_ lines, then the FILTER_ lines */
 #define WINDOW_ITEMS (VIEW_COUNT + FILTER_COUNT)
-enum { OPTION_NOTICE, OPTION_INTRO, OPTION_TITLE, OPTION_ITEMS };
+enum { OPTION_NOTICE, OPTION_INTRO, OPTION_TITLE, OPTION_SOUND, OPTION_BACKGROUND, OPTION_AUTOSAVE, OPTION_ITEMS };
 
 int menu_title(float x, float y); /* the menu whose title is at the point, or MENU_NONE */
 int menu_items(int menu);
 int menu_item(int menu, float x, float y); /* the open menu's line at the point, or -1 */
 /* a line of "Optionen" or "Fenster" applied to the settings; "Datei" lines are the caller's */
 void menu_apply(int menu, int item, Settings *s);
+/* grey: bit i set = line i has nothing to do */
 void menu_draw(uint32_t *display, const Font *font, const uint8_t *charmap, int menu, const Settings *s, int hover,
-               int english);
+               unsigned grey, int english);
 #endif

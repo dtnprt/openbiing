@@ -5,7 +5,7 @@
 
 
 void settings_load(const char *path, Settings *s) {
-    *s = (Settings){VIEW_SLIGHT, FILTER_SHARP, 0, 0, 0};
+    *s = (Settings){VIEW_SLIGHT, FILTER_SHARP, 0, 0, 0, 1, 1, 1};
     FILE *f = fopen(path, "r");
     if (!f) return;
     char name[16], value[16];
@@ -13,6 +13,9 @@ void settings_load(const char *path, Settings *s) {
         int on = !strcmp(value, "1");
         if (!strcmp(name, "view") && view_parse(value) >= 0) s->view = view_parse(value);
         else if (!strcmp(name, "filter") && filter_parse(value) >= 0) s->filter = filter_parse(value);
+        else if (!strcmp(name, "clean_sound")) s->clean_sound = on;
+        else if (!strcmp(name, "background")) s->background = on;
+        else if (!strcmp(name, "autosave")) s->autosave = on;
         else if (!strcmp(name, "skip_notice")) s->skip_notice = on;
         else if (!strcmp(name, "skip_intro")) s->skip_intro = on;
         else if (!strcmp(name, "skip_title")) s->skip_title = on;
@@ -23,8 +26,9 @@ void settings_load(const char *path, Settings *s) {
 int settings_save(const char *path, const Settings *s) {
     FILE *f = fopen(path, "w");
     if (!f) return -1;
-    int bad = fprintf(f, "view %s\nfilter %s\nskip_notice %d\nskip_intro %d\nskip_title %d\n", view_name(s->view),
-                      filter_name(s->filter),                      s->skip_notice, s->skip_intro, s->skip_title) < 0;
+    int bad = fprintf(f, "view %s\nfilter %s\nskip_notice %d\nskip_intro %d\nskip_title %d\nclean_sound %d\nbackground %d\nautosave %d\n", view_name(s->view),
+                      filter_name(s->filter),                      s->skip_notice, s->skip_intro, s->skip_title, s->clean_sound,
+                      s->background, s->autosave) < 0;
     return fclose(f) || bad ? -1 : 0;
 }
 
@@ -59,12 +63,21 @@ int menu_item(int menu, float x, float y) {
     return i < menus[menu].items ? i : -1;
 }
 
+static int *option(Settings *s, int item) {
+    return item == OPTION_NOTICE ? &s->skip_notice
+         : item == OPTION_INTRO  ? &s->skip_intro
+         : item == OPTION_TITLE  ? &s->skip_title
+         : item == OPTION_SOUND  ? &s->clean_sound
+         : item == OPTION_BACKGROUND ? &s->background
+                                 : &s->autosave;
+}
+
 void menu_apply(int menu, int item, Settings *s) {
     if (item < 0 || item >= menu_items(menu)) return;
     if (menu == MENU_WINDOW && item < VIEW_COUNT) s->view = item;
     else if (menu == MENU_WINDOW) s->filter = item - VIEW_COUNT;
     if (menu == MENU_OPTIONS) {
-        int *flag = item == OPTION_NOTICE ? &s->skip_notice : item == OPTION_INTRO ? &s->skip_intro : &s->skip_title;
+        int *flag = option(s, item);
         *flag = !*flag;
     }
 }
@@ -74,28 +87,32 @@ static void box(uint32_t *d, int x, int y, int w, int h, uint32_t c) {
         for (int i = x; i < x + w; i++) d[j * VIEW_DISPLAY_W + i] = c;
 }
 
-/* the font's glyphs as a mask, in one colour */
+/* The menus' font (FX position 7) draws a drop shadow in this palette index; in one colour it would thicken every
+ * letter into a blur, so it is left out. */
+#define SHADOW 1
+
+/* the font's glyphs without their shadow, in one colour */
 static void label(uint32_t *d, const Font *font, const uint8_t *charmap, const char *s, int x, int y, uint32_t c) {
     static Surface mask;
     mask.w = SCREEN_W, mask.h = SCREEN_H;
     surface_clear(&mask, 0);
-    TextLayout l = {font, charmap, 0, 0, SCREEN_W, 0, 4, 1};
+    TextLayout l = {font, charmap, 0, 0, SCREEN_W, 0, 5, 0}; /* the shadow's column parts the letters */
     text_plain(&mask, &l, (const uint8_t *)s, strlen(s));
     for (int j = 0; j < ITEM_H && y + j < VIEW_DISPLAY_H; j++)
         for (int i = 0; x + i < VIEW_DISPLAY_W; i++)
-            if (mask.px[j * SCREEN_W + i]) d[(y + j) * VIEW_DISPLAY_W + x + i] = c;
+            if (mask.px[j * SCREEN_W + i] && mask.px[j * SCREEN_W + i] != SHADOW) d[(y + j) * VIEW_DISPLAY_W + x + i] = c;
 }
 
 void menu_draw(uint32_t *d, const Font *font, const uint8_t *charmap, int menu, const Settings *s, int hover,
-               int english) {
+               unsigned grey, int english) {
     /* 0x81: u umlaut in the game's character set */
     static const char *const text[2][MENU_COUNT][1 + WINDOW_ITEMS] = {
-        {{"Spielstand", "Laden", "Sichern", "Abbrechen"},
-         {"Beim Start \x81" "berspringen", "Hinweistext", "Vorspann", "Titelbild"},
+        {{"Spielstand", "Laden", "Sichern", "Autosave laden", "Vorigen Autosave laden", "Beenden"},
+         {"Beim Start \x81" "berspringen", "Hinweistext", "Vorspann", "Titelbild", "Ton entrauschen", "Hintergrundger\x84usche", "Autosave jede Minute"},
          {"Bildformat und Gl\x84ttung", "Leicht gestreckt", "Unverzerrt", "Ganzer Bildschirm", "Original mit Rand",
           "Scharf", "Kanten gegl\x84ttet", "Weich", "Harte Pixel"}},
-        {{"Saved game", "Load", "Save", "Quit game"},
-         {"Skip at start", "Notice", "Intro", "Title picture"},
+        {{"Saved game", "Load", "Save", "Load autosave", "Load previous autosave", "Quit game"},
+         {"Skip at start", "Notice", "Intro", "Title picture", "Reduce sound noise", "Background sounds", "Autosave every minute"},
          {"Size and smoothing", "Slightly stretched", "Undistorted", "Whole screen", "Original with border",
           "Sharp", "Smoothed edges", "Soft", "Hard pixels"}},
     };
@@ -113,11 +130,14 @@ void menu_draw(uint32_t *d, const Font *font, const uint8_t *charmap, int menu, 
         if (menu == MENU_WINDOW && i == VIEW_COUNT) box(d, x + 6, y, MENU_W - 12, 1, 0xFF808080u);
         if (menu == MENU_WINDOW && (i == s->view || i == VIEW_COUNT + s->filter)) box(d, x + 12, y + ih / 2 - 4, 8, 8, ink);
         if (menu == MENU_OPTIONS) { /* a check box */
-            int on = i == OPTION_NOTICE ? s->skip_notice : i == OPTION_INTRO ? s->skip_intro : s->skip_title;
+            Settings copy = *s;
+            int on = *option(&copy, i);
+            if (i == OPTION_SOUND) box(d, x + 6, y, MENU_W - 12, 1, 0xFF808080u);
             box(d, x + 10, y + ih / 2 - 6, 12, 12, ink);
             box(d, x + 11, y + ih / 2 - 5, 10, 10, 0xFFFFFFFFu);
             if (on) box(d, x + 13, y + ih / 2 - 3, 6, 6, 0xFF000000u);
         }
+        if (grey >> i & 1) ink = 0xFF808080u;
         label(d, font, charmap, t[i + 1], x + 30, y + (ih - 12) / 2, ink);
     }
 }

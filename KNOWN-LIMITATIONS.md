@@ -21,8 +21,12 @@ It needs the player's own files; no game or manual download is provided.
 These are new and less tested than the platforms below. Checked on 2026-12-03 with the disk version 1.4: Linux
 (tests on Ubuntu 22.04, start of the window build), Windows (under Wine only; one headless picture identical to
 Linux), Android (x86-64 emulator, Android 17: start sequence, title, office, desktop and load dialog by touch).
+Later the same day
+the Android build ran on a Samsung Galaxy A12 (Android 12): start sequence, office, desktop, the window menus and
+the save dialog, driven over USB; the player reported hiss in the sound, which led to "Ton entrauschen". Before that,
+copied game folders without an empty GAMES lost saves silently; the window build now creates it.
 The Switch build only compiles: it has not run on a console or emulator. The macOS script and workflow have not been
-run yet. Sound has not been listened to on any of them, gamepad input has no device test, and MIDI music is not
+run yet. Sound has not been judged by ear after the changes below, gamepad input has no device test, and MIDI music is not
 available on Linux, Android and Switch (sampled music works). Android and Switch have no game importer: the game
 folder is prepared on a computer and copied over.
 
@@ -30,9 +34,16 @@ folder is prepared on a computer and copied over.
 
 The window build adds menus of its own under the desktop's "Datei", "Optionen" and "Fenster" (in the original the
 bar is only part of the picture). By default the window picture differs from the original: the unused rows are
-left out, it is stretched by up to 15 % and enlarged with smoothing; "Fenster" > "Original mit Rand" and
+left out, the sound is mixed in 16 bits with interpolation and clipping instead of the original's 8-bit mix
+("Optionen" > "Ton entrauschen" off restores it; not judged by ear); "Hintergrundgeräusche" off silences room
+loops and random ambient sounds. The picture is stretched by up to 15 % and enlarged with smoothing; "Fenster" > "Original mit Rand" and
 "Harte Pixel" restore the plain picture. Headless pictures are unchanged. The menus were tried by touch with the
-German disk version 1.4 on one Android phone, not with the CD editions.
+German disk version 1.4 on one Android phone, not with the CD editions; "Laden" and "Beenden" under "Datei" have not
+been confirmed there. After touch input no pointer is drawn.
+
+The window build also saves by itself (GAMES/AUTOSAVE beside the nine slots, "Optionen" > "Autosave jede Minute");
+like every save it restores the game records and returns to the office, not the former screen. On the Android phone
+it was written when the app was put in the background, and loading the previous one returned to the office.
 
 ## What has been verified
 

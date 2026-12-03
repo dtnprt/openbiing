@@ -76,6 +76,10 @@ typedef struct Sound {
     /* output of the last sound_interrupt, interleaved stereo */
     int16_t out[2 * MIXER_MAX_TICK];
     int out_frames;
+    int clean; /* mixer_render_clean instead of the original's mix; 0 unless the window build asks */
+    /* the window build's choice: no room loops and no random ambient sounds; songs, speech and effects stay. The
+     * generator is drawn from as before. */
+    int no_background;
     uint32_t out_acc;
     /* optional capture of everything rendered (for WAV files) */
     int16_t *capture;

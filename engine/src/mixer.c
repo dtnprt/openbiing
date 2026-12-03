@@ -22,9 +22,7 @@ int mixer_volume(int s, int row, int stereo) {
     return (s + 128) * (row + 1) / 256 - (row + 1) / 2;
 }
 
-static int voice_sample(Voice *v, int stereo) {
-    if (!v->active) return 0;
-    int s = mixer_volume(v->data[v->pos >> 8], v->row, stereo);
+static void voice_step(Voice *v) {
     v->pos += v->step >> 8; /* bits 8-31 of the step word: an 8-bit fraction */
     if ((v->pos >> 8) >= v->len) {
         v->idle = 1;
@@ -36,6 +34,25 @@ static int voice_sample(Voice *v, int stereo) {
             v->active = 0;
         }
     }
+}
+
+static int voice_sample(Voice *v, int stereo) {
+    if (!v->active) return 0;
+    int s = mixer_volume(v->data[v->pos >> 8], v->row, stereo);
+    voice_step(v);
+    return s;
+}
+
+/* the table's value without its rounding, in 16-bit units */
+static int voice_clean(Voice *v, int stereo) {
+    if (!v->active) return 0;
+    uint32_t i = v->pos >> 8, f = v->pos & 255;
+    int a = v->data[i], b = a;
+    if (i + 1 < v->len) b = v->data[i + 1];
+    else if (v->rep && v->rep_len >= 4) b = v->rep[0];
+    int gain = v->row ? (stereo ? 2 * v->row + 1 : v->row + 1) : 0;
+    int s = (a * (int)(256 - f) + b * (int)f) * gain / 256;
+    voice_step(v);
     return s;
 }
 
@@ -56,6 +73,17 @@ void mixer_render(Voice v[MIXER_VOICES], int stereo, int16_t *out, int n) {
             for (int k = 0; k < MIXER_VOICES; k++) sum += voice_sample(&v[k], 0);
             out[2 * i] = out[2 * i + 1] = widen(sum);
         }
+    }
+}
+
+static int16_t clip(int s) { return (int16_t)(s < -32768 ? -32768 : s > 32767 ? 32767 : s); }
+
+void mixer_render_clean(Voice v[MIXER_VOICES], int stereo, int16_t *out, int n) {
+    for (int i = 0; i < n; i++) {
+        int s[MIXER_VOICES];
+        for (int k = 0; k < MIXER_VOICES; k++) s[k] = voice_clean(&v[k], stereo);
+        out[2 * i] = clip(stereo ? s[0] + s[3] : s[0] + s[1] + s[2] + s[3]);
+        out[2 * i + 1] = stereo ? clip(s[1] + s[2]) : out[2 * i];
     }
 }
 

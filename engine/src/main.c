@@ -72,6 +72,7 @@
 #include <unistd.h>
 #endif
 
+#include "autosave.h"
 #include "control.h"
 #include "desktop.h"
 #include "fixes.h"
@@ -164,8 +165,26 @@ static struct {
     int menu, hover, logical;
     SDL_Texture *source, *big, *step; /* the picture, its doubled copy, the whole-number enlargement */
     int big_failed, step_k;
+    Autosave autosave;
+    unsigned grey; /* lines of "Datei" without their file */
     char path[1200];
 } g_view;
+
+static void sound_choices(Biing *b) {
+    b->sound.clean = g_view.set.clean_sound;
+    b->sound.no_background = !g_view.set.background;
+}
+
+/* the autosave lines of "Datei" are grey while their file does not exist */
+static unsigned missing_autosaves(Biing *b) {
+    char path[1200];
+    unsigned grey = 0;
+    game_path(&b->assets, AUTOSAVE_FILE, path, sizeof path);
+    if (!SDL_GetPathInfo(path, NULL)) grey |= 1u << FILE_AUTO;
+    game_path(&b->assets, AUTOSAVE_PREVIOUS, path, sizeof path);
+    if (!SDL_GetPathInfo(path, NULL)) grey |= 1u << FILE_PREVIOUS;
+    return grey;
+}
 
 static void view_open(Biing *b) {
     memset(&g_view, 0, sizeof g_view);
@@ -177,6 +196,11 @@ static void view_open(Biing *b) {
     g_view.hover = -1;
     g_view.logical = 1;
     portable_set_view(NULL);
+    sound_choices(b);
+    /* a copied game folder may lack the empty GAMES, and then every save fails without a word */
+    char games[1200];
+    game_path(&b->assets, "GAMES", games, sizeof games);
+    if (!SDL_CreateDirectory(games)) fprintf(stderr, "[ERROR] cannot create %s: %s\n", games, SDL_GetError());
 }
 
 /* The rows of the display that show something: the intro all of them, the game its 400 picture rows and the 40 of
@@ -243,13 +267,14 @@ static void enlarge(SDL_Renderer *ren, SDL_Texture *tex, const uint32_t *display
 
 static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *display) {
     int top, rows, w, h;
+    sound_choices(b);
     compose_scene(b, display);
     view_rows(b, &top, &rows);
     if (!g_intro && b->ui.current != SCREEN_DESKTOP) g_view.menu = MENU_NONE;
     if (!g_intro)
         menu_draw(display, &b->fonts[7], b->prog.charmap, g_view.menu, &g_view.set, g_view.hover,
-                  program_english(&b->prog));
-    draw_cursor(b, display);
+                  g_view.menu == MENU_FILE ? g_view.grey : 0, program_english(&b->prog));
+    if (!portable_pointer_hidden()) draw_cursor(b, display);
     SDL_UpdateTexture(tex, NULL, display, SCREEN_W * 4);
     int logical = g_view.set.view == VIEW_ORIGINAL;
     if (logical != g_view.logical) {
@@ -283,6 +308,8 @@ static void hotspot(Biing *b, int screen, unsigned id) {
         }
 }
 
+static const unsigned id_of_file[FILE_ITEMS] = {[FILE_LOAD] = 32, [FILE_SAVE] = 33, [FILE_QUIT] = 2};
+
 /* The menus under the desktop's menu bar; 1 when they take this press of the left button. */
 static int menu_press(Biing *b, float x, float y) {
     if (b->ui.current != SCREEN_DESKTOP) return 0;
@@ -290,15 +317,24 @@ static int menu_press(Biing *b, float x, float y) {
     if (g_view.menu == MENU_NONE) {
         if (title == MENU_NONE) return 0;
         g_view.menu = title, g_view.hover = -1;
+        g_view.grey = missing_autosaves(b);
         return 1;
     }
     int menu = g_view.menu, item = menu_item(menu, x, y);
     g_view.menu = title != MENU_NONE && title != menu ? title : MENU_NONE;
     g_view.hover = -1;
+    if (g_view.menu == MENU_FILE) g_view.grey = missing_autosaves(b);
     if (item < 0) return 1;
     if (menu == MENU_FILE) { /* the desktop's own "Spielstand" window: load, save, quit */
-        static const unsigned id[FILE_ITEMS] = {32, 33, 2};
-        hotspot(b, SCREEN_DESKTOP, id[item]);
+        if (item == FILE_AUTO || item == FILE_PREVIOUS) {
+            char path[1200];
+            game_path(&b->assets, item == FILE_AUTO ? AUTOSAVE_FILE : AUTOSAVE_PREVIOUS, path, sizeof path);
+            if (missing_autosaves(b) >> item & 1) g_view.menu = menu;
+            else if (biing_restore_checkpoint(b, path)) fprintf(stderr, "[ERROR] %s\n", asset_error());
+            else g_view.autosave.played = 0;
+            return 1;
+        }
+        hotspot(b, SCREEN_DESKTOP, id_of_file[item]);
         return 1;
     }
     if (menu == MENU_OPTIONS) g_view.menu = menu; /* stays open: several boxes can be ticked */
@@ -868,6 +904,10 @@ static int run_window(Biing *b, int intro, int inspect) {
         }
         SDL_Event ev;
         while (portable_poll(win, ren, &ev)) {
+            if (g_view.set.autosave && !inspect &&
+                (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
+                 ev.type == SDL_EVENT_WILL_ENTER_BACKGROUND || ev.type == SDL_EVENT_TERMINATING))
+                autosave_leave(&g_view.autosave, b);
             if (ev.type == SDL_EVENT_QUIT) b->quit = 1;
             /* A release can occur in another application after focus loss. Mouse leave alone
              * must not cancel a hold, since the host can capture a drag outside the window. */
@@ -929,6 +969,7 @@ static int run_window(Biing *b, int intro, int inspect) {
             b->key = nkeys ? keys[0] : -1; /* one key per frame */
             if (nkeys) memmove(keys, keys + 1, (size_t)--nkeys * sizeof *keys);
             biing_frame(b);
+            if (g_view.set.autosave && !inspect && !b->quit) autosave_interrupt(&g_view.autosave, b);
             if (inspect) inspector.frames++;
             if (paused) inspector.steps--;
         }

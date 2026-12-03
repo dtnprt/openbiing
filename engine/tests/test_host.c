@@ -47,6 +47,15 @@ int main(void) {
     CHECK(SDL_fabsf(e.button.x - 513) < 1 && SDL_fabsf(e.button.y - 303) < 1);
     wait_for(win, ren, SDL_EVENT_MOUSE_BUTTON_UP);
 
+    CHECK(portable_pointer_hidden());
+    SDL_zero(e);
+    e.type = SDL_EVENT_MOUSE_MOTION;
+    e.motion.windowID = SDL_GetWindowID(win);
+    e.motion.x = 400, e.motion.y = 300;
+    CHECK(SDL_PushEvent(&e));
+    wait_for(win, ren, SDL_EVENT_MOUSE_MOTION);
+    CHECK(!portable_pointer_hidden());
+
     /* a finger in the side bar stays at the edge of the picture */
     finger(win, SDL_EVENT_FINGER_DOWN, 0.01f, 0.5f);
     e = wait_for(win, ren, SDL_EVENT_MOUSE_MOTION);

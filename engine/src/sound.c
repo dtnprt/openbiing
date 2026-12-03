@@ -444,6 +444,7 @@ void sound_ambience_copy(Sound *s, int queue, uint32_t table) {
     while (i < 6 && s->queue[queue][i].id) i++;
     if (i == 6) return; /* none of the first six free */
     uint32_t r = draw_bits(s, 7); /* one raw draw AND 7, without ranged-draw retries (SND-16) */
+    if (s->no_background) return;
     s->queue[queue][i] = entry_at(s, table, 12u * r);
     s->queue[queue][i + 1] = entry_at(s, table, 12u * r + 6);
 }
@@ -488,7 +489,7 @@ int sound_background_requested_or_playing(const Sound *s, int id) {
  * by the level itself at every tick (sound_interrupt). So nothing is written while the site-map song plays, as the
  * spec says, without a test of its own: that id is a song. */
 static void apply_level(Sound *s) {
-    int row = sound_row(s->bg_level);
+    int row = s->no_background ? 0 : sound_row(s->bg_level);
     if (s->bg_playing && s->status[s->bg_playing] == 1) {
         if (s->voice_id[2] == s->bg_playing) s->voice[2].row = row;
         if (s->voice_id[3] == s->bg_playing) s->voice[3].row = row;
@@ -577,7 +578,7 @@ void sound_interrupt(Sound *s) {
     /* the driver's callback mixes first, then runs the module player: what a music tick changes (a note, a row, a
      * step) is heard from the next tick's output (docs/music.md, "Driver timing and mixing") */
     int n = mixer_tick_samples(&s->out_acc);
-    mixer_render(s->voice, s->stereo, s->out, n);
+    (s->clean ? mixer_render_clean : mixer_render)(s->voice, s->stereo, s->out, n);
     if (s->cd_mode) cd_render(&s->cd, s->out, n); /* the CD's audio through the mixer's CD input */
     /* a song started by the play call plays no notes with CD audio (its track plays instead); the start programs
      * (intro_relo.c, intro_bint.c start the player themselves, no song) start no module in CD mode but their tracks

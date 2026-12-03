@@ -22,6 +22,10 @@ int portable_find_game(char *buf, size_t n);
  * mouse events. */
 int portable_poll(SDL_Window *win, SDL_Renderer *ren, SDL_Event *ev);
 
+/* The last pointing was a finger (on a handheld also: nothing has pointed yet), so the picture needs no pointer; a
+ * mouse or a gamepad brings it back. */
+int portable_pointer_hidden(void);
+
 /* The picture's place while the renderer has no logical presentation; NULL when SDL's presentation does the job. */
 void portable_set_view(const ViewLayout *layout);
 #endif

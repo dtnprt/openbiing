@@ -11,14 +11,18 @@ tree: that gives a folder containing BIPRO.EXE and DATA. Copy that folder, named
   Switch           sdmc:/switch/biing/game
 
 Menus: open the game's desktop (Bing-Desktop) and use its menu bar. "Datei" loads, saves and quits; "Optionen"
-skips the notice, intro or title picture at the next start; "Fenster" chooses picture size and smoothing. The
+skips the notice, intro or title picture at the next start and switches "Ton entrauschen" and the background sounds (both on by default); "Fenster" chooses picture size and smoothing. The
 choices are kept in game/BIINGENG.CFG.
+
+Autosave ("Optionen", on by default) writes game/GAMES/AUTOSAVE after every minute of play and when the program is
+closed or put in the background; the first one of a run keeps the earlier run's as AUTOSAVE.OLD. Load them under
+"Datei". The nine save slots are never touched.
 
 Saved games are written into game/GAMES. Keep that folder when you replace the program.
 
 Controls
   Mouse            as in the original; F11 toggles full screen (desktop)
-  Touch            the finger is the mouse; tap with three fingers for the on-screen keyboard
+  Touch            the finger is the mouse and no pointer is drawn; tap with three fingers for the on-screen keyboard
   Gamepad/Joy-Con  left stick moves, d-pad moves slowly, A click, B right click, Y keyboard, Minus+Plus quit
 
 Source code: GPL-3.0, see LICENSE. SDL3: zlib license, see SDL-LICENSE.txt.
