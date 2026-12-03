@@ -16,6 +16,16 @@ It needs the player's own files; no game or manual download is provided.
 | Timing and pointer | The main loop runs at a fixed 50 Hz. Machine-speed-dependent ambience, intro fast-forward and stalls can differ. Mouse movement follows the host pointer rather than DOS relative-motion behavior. |
 | Invalid or unsaved original state | Some rare newspaper wording, pathology and torture behavior depends on original memory outside saved records. The engine uses defined fallbacks. An unreachable large one-shot sound-driver bug is also not reproduced. |
 
+## Portable builds
+
+These are new and less tested than the platforms below. Checked on 2026-12-03 with the disk version 1.4: Linux
+(tests on Ubuntu 22.04, start of the window build), Windows (under Wine only; one headless picture identical to
+Linux), Android (x86-64 emulator, Android 17: start sequence, title, office, desktop and load dialog by touch).
+The Switch build only compiles: it has not run on a console or emulator. The macOS script and workflow have not been
+run yet. Sound has not been listened to on any of them, gamepad input has no device test, and MIDI music is not
+available on Linux, Android and Switch (sampled music works). Android and Switch have no game importer: the game
+folder is prepared on a computer and copied over.
+
 ## What has been verified
 
 Automated checks cover synthetic formats, game rules, input adapters, audio-buffer

@@ -127,6 +127,13 @@ MIDI output, and a device-name substring chooses an output. General MIDI and MT-
 instrument mappings differ. Native MIDI/CD listening remains a documented test gap.
 The launcher offers **Skip intro**; the source startup accepts `--no-intro`.
 
+## Portable builds
+
+`packaging/portable/build.sh linux|windows|android|switch` (and `packaging/portable/macos.sh` on a Mac, or the
+"Portable packages" workflow) make self-contained programs that look for a `game` folder next to themselves and
+accept gamepad and touch input. How to play them: [PLAYING.txt](packaging/portable/PLAYING.txt). No game files are
+packaged. Linux, Windows and Switch build in podman or docker containers, Android with a local SDK and NDK.
+
 ## Build and test without game files
 
 ```sh
