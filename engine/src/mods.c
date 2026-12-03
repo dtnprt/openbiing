@@ -90,3 +90,29 @@ int mods_apply(const Game *g, const char *dir, Image *img) {
     SDL_DestroySurface(s);
     return 1;
 }
+
+static size_t large_bytes(const Image *img) {
+    if (!img || !img->hi) return 0;
+    size_t m = (size_t)img->hik, h = m * (size_t)img->h, w = m * (size_t)img->w;
+    return 4 * h * (w + (img->wide ? w + 2 * (size_t)img->wide_side : 0));
+}
+
+int mods_trim(Image *const *cache, const uint32_t *used, int n, const Image *keep, size_t limit) {
+    size_t total = 0;
+    for (int i = 0; i < n; i++) total += large_bytes(cache[i]);
+    int freed = 0;
+    while (total > limit) {
+        int oldest = -1;
+        for (int i = 0; i < n; i++)
+            if (large_bytes(cache[i]) && cache[i] != keep && (oldest < 0 || used[i] < used[oldest])) oldest = i;
+        if (oldest < 0) break;
+        Image *img = cache[oldest];
+        total -= large_bytes(img);
+        free(img->hi), free(img->wide);
+        img->hi = img->wide = NULL;
+        img->hik = img->wide_side = 0;
+        img->hi_dropped = 1;
+        freed++;
+    }
+    return freed;
+}

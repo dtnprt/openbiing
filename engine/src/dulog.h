@@ -56,6 +56,8 @@ const Image *dulog_image(Dulog *d, int index);
 /* Reads the cached images again, in place, so that the replace hook's changed answer takes effect with the next
  * drawing; pointers to cached images stay valid. */
 void dulog_reload(Dulog *d);
+/* The same for one cached image. */
+void dulog_reload_image(Dulog *d, int index);
 /* Draw image at IXY + (dx, dy); invalidates the hover if it overlaps the retained automatic bounds. */
 void dulog_draw(Dulog *d, int index, int dx, int dy);
 /* The same without hover invalidation. */

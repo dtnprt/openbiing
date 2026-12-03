@@ -16,4 +16,11 @@
  * in an opaque image it leaves the original pixel. */
 int mods_apply(const Game *g, const char *dir, Image *img);
 
+/* The memory the larger pictures of a cache may take. */
+#define MODS_BUDGET ((size_t)192 << 20)
+
+/* Frees larger pictures, those with the smallest used[] first and never keep's, until the cache's take at most limit
+ * bytes; they are marked hi_dropped. Returns how many were freed. */
+int mods_trim(Image *const *cache, const uint32_t *used, int n, const Image *keep, size_t limit);
+
 #endif

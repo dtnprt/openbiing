@@ -175,14 +175,26 @@ static struct {
     SDL_Texture *large, *wide;
     int large_k;
     const uint32_t *wide_of; /* the pixels in the wide texture */
+    uint32_t used[IXY_COUNT], drawings; /* when each picture was drawn last (mods_trim) */
+    int loaded; /* a larger picture was read since the last trim */
 } g_view;
 
 static void replace_image(void *ctx, Image *img) {
     if (g_view.set.mods) mods_apply(&((Biing *)ctx)->assets, g_view.mods, img);
+    if (img->hi) g_view.loaded = 1;
 }
 
 static void note_drawn(void *ctx, const Image *img, int x, int y) {
-    (void)ctx;
+    Biing *b = ctx;
+    if (img->hi_dropped) {
+        dulog_reload_image(&b->ui, img->index); /* in place: img stays */
+        g_view.wide_of = NULL;
+    }
+    g_view.used[img->index] = ++g_view.drawings;
+    if (g_view.loaded) {
+        g_view.loaded = 0;
+        if (mods_trim(b->ui.cache, g_view.used, IXY_COUNT, img, MODS_BUDGET)) g_view.wide_of = NULL;
+    }
     hires_note(&g_view.hi, img, x, y);
 }
 
@@ -224,6 +236,7 @@ static void view_open(Biing *b) {
     b->ui.replace_hook = replace_image;
     b->ui.replace_ctx = b;
     b->ui.drawn_hook = note_drawn;
+    b->ui.drawn_ctx = b;
     g_view.mods_shown = -1;
     mod_choice(b); /* also rereads what is cached already */
     /* a copied game folder may lack the empty GAMES, and then every save fails without a word */
@@ -405,6 +418,28 @@ static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *dis
         if (large) borders(ren, &dst, (float)(int)l.src_y, (float)(int)l.src_h);
     }
     SDL_RenderPresent(ren);
+}
+
+/* Whether anything present() draws from differs from the last call: composing and uploading an unchanged picture
+ * every pass is most of a phone's work. */
+static int picture_changed(Biing *b, SDL_Renderer *ren) {
+    static uint8_t px[sizeof b->screen.px], pal[768];
+    static struct {
+        int screen, x, y, held, menu, hover, hidden, w, h;
+        unsigned grey;
+        Settings set;
+    } last, now;
+    memset(&now, 0, sizeof now);
+    now.screen = b->ui.current, now.x = b->ui.mouse_x, now.y = b->ui.mouse_y, now.held = b->button_held;
+    now.menu = g_view.menu, now.hover = g_view.hover, now.hidden = portable_pointer_hidden(), now.grey = g_view.grey;
+    now.set = g_view.set;
+    SDL_GetCurrentRenderOutputSize(ren, &now.w, &now.h);
+    if (!memcmp(&now, &last, sizeof now) && !memcmp(px, b->screen.px, sizeof px) && !memcmp(pal, biing_palette(b), 768))
+        return 0;
+    last = now;
+    memcpy(px, b->screen.px, sizeof px);
+    memcpy(pal, biing_palette(b), 768);
+    return 1;
 }
 
 /* what a hotspot of the loaded program's screen does, by its number */
@@ -996,8 +1031,9 @@ static int run_window(Biing *b, int intro, int inspect) {
     /* the DOS key queue: the game reads one key per GUI frame (docs/gui.md, "Keyboard"), so an extended key's 0 and
      * its scan code arrive in two successive frames */
     int keys[32], nkeys = 0, drop_text = 0;
-    Uint64 next = SDL_GetTicksNS();
+    Uint64 next = SDL_GetTicksNS(), presented = 0;
     while (!b->quit) {
+        int events = 0;
         if (inspect) {
             /* One bounded read per presentation prevents command floods from starving SDL. */
             unsigned char input[256];
@@ -1014,6 +1050,7 @@ static int run_window(Biing *b, int intro, int inspect) {
         }
         SDL_Event ev;
         while (portable_poll(win, ren, &ev)) {
+            events = 1; /* an exposed, resized or resumed window needs its picture again */
             if (g_view.set.autosave && !inspect &&
                 (ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST ||
                  ev.type == SDL_EVENT_WILL_ENTER_BACKGROUND || ev.type == SDL_EVENT_TERMINATING))
@@ -1090,8 +1127,16 @@ static int run_window(Biing *b, int intro, int inspect) {
         snprintf(title, sizeof title, "Biing!%s - day %d, %02d:%02d - screen %d - mouse %d,%d",
                  paused ? " [PAUSED]" : "", biing_clock(b, TAIL_DAY),
                  biing_clock(b, TAIL_HOUR), biing_clock(b, TAIL_MINUTE), b->ui.current, b->ui.mouse_x, b->ui.mouse_y);
-        SDL_SetWindowTitle(win, title);
-        present(b, ren, tex, display);
+        int changed = picture_changed(b, ren);
+        /* twice a second in any case, should a host have lost the picture without saying so */
+        if (changed || events || inspect || now - presented >= SDL_NS_PER_SECOND / 2) {
+            SDL_SetWindowTitle(win, title);
+            present(b, ren, tex, display);
+            presented = now;
+        } else {
+            Uint64 until = SDL_GetTicksNS();
+            if (next > until) SDL_DelayNS(next - until); /* without a present there is no vertical sync to wait for */
+        }
     }
     if (midi) { /* the program end reaches the synthesizer before it closes */
         sound_midi_finish(&b->sound);

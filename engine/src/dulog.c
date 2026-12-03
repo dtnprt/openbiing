@@ -34,17 +34,19 @@ static int read_image(Dulog *d, int index, Image *img) {
     return 0;
 }
 
-void dulog_reload(Dulog *d) {
-    for (int i = 0; i < IXY_COUNT; i++) {
-        Image fresh;
-        if (!d->cache[i]) continue;
-        if (read_image(d, i, &fresh)) {
-            fprintf(stderr, "[ERROR] %s\n", asset_error()); /* the cached picture stays */
-            continue;
-        }
-        image_free(d->cache[i]);
-        *d->cache[i] = fresh;
+void dulog_reload_image(Dulog *d, int index) {
+    Image fresh;
+    if (index < 0 || index >= IXY_COUNT || !d->cache[index]) return;
+    if (read_image(d, index, &fresh)) {
+        fprintf(stderr, "[ERROR] %s\n", asset_error()); /* the cached picture stays */
+        return;
     }
+    image_free(d->cache[index]);
+    *d->cache[index] = fresh;
+}
+
+void dulog_reload(Dulog *d) {
+    for (int i = 0; i < IXY_COUNT; i++) dulog_reload_image(d, i);
 }
 
 const Image *dulog_image(Dulog *d, int index) {

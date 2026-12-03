@@ -56,6 +56,7 @@ typedef struct {
     /* a wider background: the whole picture, hik (w x h) plus wide_side columns on each side; else NULL */
     uint32_t *wide;
     int wide_side;
+    int hi_dropped; /* hi and wide were freed to save memory (mods_trim): read again at the next drawing */
 } Image;
 
 /* "DATA/a/b/c" for an index below 3,600; returns 0 on success. */

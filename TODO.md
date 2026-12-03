@@ -8,7 +8,7 @@
   oder mit KI hochgerechnete Bilder in Echtfarben, dazu Vorspannbilder und Schriften. Dafür muss das Fensterbild in
   höherer Auflösung als 640 × 480 aufgebaut werden können; ohne Mod bleibt alles wie bisher.
   Ziel: eigene oder mit KI erzeugte Bilder und Breitbild. Hintergründe in zwei- bis vierfacher Größe und breiter
-  gehen. Offen: Vorspannbilder, Schriften, Mauszeiger, Breitbild ohne eigenes breites Bild, Speicherbedarf großer
+  gehen. `tools/upscale_mods.py` rechnet einen ganzen Export mit Real-ESRGAN hoch. Offen: Vorspannbilder, Schriften, Mauszeiger, Breitbild ohne eigenes breites Bild, Speicherbedarf großer
   Mod-Sätze.
 - [ ] **Editor für Skripte und Engine,** lauffähig unter Linux und Windows.
 

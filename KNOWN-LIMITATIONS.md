@@ -32,6 +32,10 @@ folder is prepared on a computer and copied over.
 
 ## Window menus and picture
 
+The window is only drawn again when the game's picture, the menus, the pointer or the window change (and twice a
+second), instead of at every pass of its loop. On the Android phone this took the load of the office screen from
+about 65 % of a processor core to 10-20 %.
+
 The window build adds menus of its own under the desktop's "Datei", "Optionen" and "Fenster" (in the original the
 bar is only part of the picture). By default the window picture differs from the original: the unused rows are
 left out, the sound is mixed in 16 bits with interpolation and clipping instead of the original's 8-bit mix
@@ -64,8 +68,10 @@ as the game draws them. Its outline stays the original's (gaps and transparent p
 only known there once the screen layer has drawn it and while a third of it is visible, and it is not used while the
 screen is blanked. A 640 wide picture may be wider still: the sides fill the window's borders, without hotspots or
 animation, and only where there are borders. The start programs' sprites and pictures, the fonts and the pointer
-cannot be replaced at higher resolution. Large pictures stay in memory once loaded (a 4x background is about 16 MB).
-A rejected file is reported in the log only. Headless pictures and the other command line programs ignore mods. All
+cannot be replaced at higher resolution. Large pictures stay in memory once loaded, up to 192 MB; beyond that the longest unused are dropped and read
+again from their files at the next drawing (a 4x background is about 16 MB).
+`tools/upscale_mods.py` makes such a set with Real-ESRGAN on a desktop computer (Pillow needed). A rejected file is
+reported in the log only. Headless pictures and the other command line programs ignore mods. All
 1,401 exported images of the German disk version read back identical.
 
 ## What has been verified
