@@ -1,0 +1,32 @@
+/* The window build's own menus under the desktop's "Datei", "Optionen" and "Fenster", and the settings they keep.
+ * The original's menu bar is only part of the desktop's picture; these menus are drawn over the display, never into
+ * the game's buffer, so headless pictures and saved games are not affected. Coordinates are the display's. */
+#ifndef BIING_MENU_H
+#define BIING_MENU_H
+
+#include "text.h"
+#include "view.h"
+
+typedef struct {
+    int view, filter; /* view.h */
+    int skip_notice, skip_intro, skip_title; /* at the next start */
+} Settings;
+
+/* Lines "name value". A missing file or line leaves the default: VIEW_SLIGHT, FILTER_SHARP, nothing skipped. */
+void settings_load(const char *path, Settings *s);
+int settings_save(const char *path, const Settings *s); /* 0 or -1 */
+
+enum { MENU_NONE = -1, MENU_FILE, MENU_OPTIONS, MENU_WINDOW, MENU_COUNT };
+enum { FILE_LOAD, FILE_SAVE, FILE_QUIT, FILE_ITEMS };
+/* "Fenster": the VIEW_ lines, then the FILTER_ lines */
+#define WINDOW_ITEMS (VIEW_COUNT + FILTER_COUNT)
+enum { OPTION_NOTICE, OPTION_INTRO, OPTION_TITLE, OPTION_ITEMS };
+
+int menu_title(float x, float y); /* the menu whose title is at the point, or MENU_NONE */
+int menu_items(int menu);
+int menu_item(int menu, float x, float y); /* the open menu's line at the point, or -1 */
+/* a line of "Optionen" or "Fenster" applied to the settings; "Datei" lines are the caller's */
+void menu_apply(int menu, int item, Settings *s);
+void menu_draw(uint32_t *display, const Font *font, const uint8_t *charmap, int menu, const Settings *s, int hover,
+               int english);
+#endif

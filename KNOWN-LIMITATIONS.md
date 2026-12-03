@@ -26,6 +26,14 @@ run yet. Sound has not been listened to on any of them, gamepad input has no dev
 available on Linux, Android and Switch (sampled music works). Android and Switch have no game importer: the game
 folder is prepared on a computer and copied over.
 
+## Window menus and picture
+
+The window build adds menus of its own under the desktop's "Datei", "Optionen" and "Fenster" (in the original the
+bar is only part of the picture). By default the window picture differs from the original: the unused rows are
+left out, it is stretched by up to 15 % and enlarged with smoothing; "Fenster" > "Original mit Rand" and
+"Harte Pixel" restore the plain picture. Headless pictures are unchanged. The menus were tried by touch with the
+German disk version 1.4 on one Android phone, not with the CD editions.
+
 ## What has been verified
 
 Automated checks cover synthetic formats, game rules, input adapters, audio-buffer

@@ -23,7 +23,7 @@ if(WIN32)
 endif()
 
 # Everything that does not need SDL: formats, decoders, frame buffer, text, screen layer, game state.
-add_library(biingcore STATIC src/fixes.c src/assets.c src/gfx.c src/program.c src/text.c src/dulog.c src/game.c src/ranking.c src/world.c src/sim.c src/sim_ai.c src/sim_patients.c src/sim_staff.c src/sim_rooms.c src/sim_schedule.c src/sim_news.c src/sim_news_gen.c src/sim_player.c src/sim_books.c src/estate.c src/estate_ui.c src/personnel.c src/personnel_ui.c src/rooms.c src/rooms_ui.c src/depts.c src/depts_ui.c src/prices.c src/prices_ui.c src/purchase.c src/purchase_ui.c src/bank.c src/bank_ui.c src/report.c src/advice.c src/newspaper.c src/reports_ui.c src/support.c src/support_ui.c src/sim_thugs.c src/garage.c src/sim_race.c src/garage_ui.c src/desktop.c src/desktop_ui.c src/mixer.c src/music.c src/midi.c src/cdaudio.c src/sound.c src/room_sound.c src/sheet.c src/intro.c src/intro_pre.c src/intro_relo.c src/intro_bint.c src/vpx.c src/tutorial.c src/startup.c src/pointer.c)
+add_library(biingcore STATIC src/fixes.c src/assets.c src/gfx.c src/program.c src/text.c src/dulog.c src/game.c src/ranking.c src/world.c src/sim.c src/sim_ai.c src/sim_patients.c src/sim_staff.c src/sim_rooms.c src/sim_schedule.c src/sim_news.c src/sim_news_gen.c src/sim_player.c src/sim_books.c src/estate.c src/estate_ui.c src/personnel.c src/personnel_ui.c src/rooms.c src/rooms_ui.c src/depts.c src/depts_ui.c src/prices.c src/prices_ui.c src/purchase.c src/purchase_ui.c src/bank.c src/bank_ui.c src/report.c src/advice.c src/newspaper.c src/reports_ui.c src/support.c src/support_ui.c src/sim_thugs.c src/garage.c src/sim_race.c src/garage_ui.c src/desktop.c src/desktop_ui.c src/mixer.c src/music.c src/midi.c src/cdaudio.c src/sound.c src/room_sound.c src/sheet.c src/intro.c src/intro_pre.c src/intro_relo.c src/intro_bint.c src/vpx.c src/tutorial.c src/startup.c src/pointer.c src/view.c src/menu.c)
 target_include_directories(biingcore PUBLIC src)
 target_sources(biingcore PRIVATE src/staff_record.c src/control.c src/inspector.c)
 if(BIING_RECORD_CHECKS)
@@ -82,6 +82,9 @@ add_executable(test_host tests/test_host.c src/host.c)
 target_compile_definitions(test_host PRIVATE SDL_MAIN_HANDLED)
 target_link_libraries(test_host PRIVATE biingcore SDL3::SDL3)
 add_test(NAME host_input COMMAND test_host)
+add_executable(test_view tests/test_view.c)
+target_link_libraries(test_view PRIVATE biingcore)
+add_test(NAME view COMMAND test_view ${CMAKE_CURRENT_BINARY_DIR}/settings.cfg)
 set_tests_properties(host_input PROPERTIES TIMEOUT 15 ENVIRONMENT "SDL_VIDEODRIVER=dummy")
 add_executable(test_assets tests/test_assets.c)
 target_link_libraries(test_assets PRIVATE biingcore)
@@ -137,7 +140,7 @@ add_test(NAME window_input COMMAND test_shot window-input)
 add_test(NAME window_mouse COMMAND test_shot window-mouse)
 add_test(NAME window_focus COMMAND test_shot window-focus)
 set_tests_properties(window_input window_mouse window_focus PROPERTIES TIMEOUT 15
-    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;BIING_MIDI_OUT=none;BIING_FIXES=off")
+    ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;BIING_MIDI_OUT=none;BIING_FIXES=off;BIING_VIEW=original")
 # Real window audio submission and device consumption, with synthetic game/startup sound only.
 add_executable(test_window_audio tests/test_window_audio.c src/main.c src/midi_host.c src/host.c)
 target_compile_definitions(test_window_audio PRIVATE SDL_MAIN_HANDLED main=audio_test_main

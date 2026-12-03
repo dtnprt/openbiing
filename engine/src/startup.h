@@ -52,6 +52,9 @@ typedef struct {
 void startup_config(Startup *s, const char *root);
 /* The whole sequence. */
 int startup_open(Startup *s, const char *root, struct Sound *sound, int write_marker, int marker, uint32_t seed);
+/* The same without the programs whose bits (1 << START_...) are set in skip. */
+int startup_open_without(Startup *s, const char *root, struct Sound *sound, int write_marker, int marker, uint32_t seed,
+                         unsigned skip);
 /* One program alone (START_PRE, START_RELO, START_BINT or START_ENCODE), then the game. */
 int startup_open_one(Startup *s, const char *root, struct Sound *sound, int stage, int marker, uint32_t seed);
 /* The tutorial alone from a scene (1-13), then the game; quad -1 = as BIING!.CFG says, 0/1 = 15/25 fps (-d/-q). */

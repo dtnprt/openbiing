@@ -52,6 +52,25 @@ int main(void) {
     e = wait_for(win, ren, SDL_EVENT_MOUSE_MOTION);
     CHECK(e.motion.x == 0 && SDL_fabsf(e.motion.y - 240) < 1);
     finger(win, SDL_EVENT_FINGER_UP, 0.01f, 0.5f);
+
+    /* the same window with the picture placed by view.h: 400 rows from row 20, stretched over the whole window */
+    wait_for(win, ren, SDL_EVENT_MOUSE_BUTTON_UP);
+    CHECK(SDL_SetRenderLogicalPresentation(ren, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED));
+    ViewLayout l = view_layout(VIEW_FILL, 1280, 720, 20, 400);
+    portable_set_view(&l);
+    finger(win, SDL_EVENT_FINGER_DOWN, 0.25f, 0.75f);
+    e = wait_for(win, ren, SDL_EVENT_MOUSE_BUTTON_DOWN);
+    CHECK(SDL_fabsf(e.button.x - 160) < 1 && SDL_fabsf(e.button.y - 320) < 1);
+    finger(win, SDL_EVENT_FINGER_UP, 0.25f, 0.75f);
+    wait_for(win, ren, SDL_EVENT_MOUSE_BUTTON_UP);
+    SDL_zero(e);
+    e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    e.button.windowID = SDL_GetWindowID(win);
+    e.button.button = SDL_BUTTON_RIGHT, e.button.down = true;
+    e.button.x = 640, e.button.y = 360;
+    CHECK(SDL_PushEvent(&e));
+    e = wait_for(win, ren, SDL_EVENT_MOUSE_BUTTON_DOWN);
+    CHECK(SDL_fabsf(e.button.x - 320) < 1 && SDL_fabsf(e.button.y - 220) < 1);
     SDL_Quit();
     return 0;
 }

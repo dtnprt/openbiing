@@ -80,6 +80,29 @@ static void toggle_keyboard(SDL_Window *win) {
     else SDL_StartTextInput(win);
 }
 
+static ViewLayout view;
+static int have_view;
+
+void portable_set_view(const ViewLayout *layout) {
+    have_view = layout != NULL;
+    if (layout) view = *layout;
+}
+
+static void place(float *x, float *y) {
+    if (have_view) view_to_display(&view, x, y);
+}
+
+/* real mouse events: from window pixels to the display */
+static void place_event(SDL_Event *ev) {
+    if (!have_view || view.w <= 0 || view.h <= 0) return;
+    if (ev->type == SDL_EVENT_MOUSE_MOTION && ev->motion.which != SDL_TOUCH_MOUSEID) {
+        place(&ev->motion.x, &ev->motion.y);
+        ev->motion.xrel *= VIEW_DISPLAY_W / view.w, ev->motion.yrel *= view.src_h / view.h;
+    } else if ((ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP) &&
+               ev->button.which != SDL_TOUCH_MOUSEID)
+        place(&ev->button.x, &ev->button.y);
+}
+
 /* Take over what concerns fingers and gamepads; 1 if the event is used up. */
 static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
     Uint64 now = SDL_GetTicks();
@@ -115,6 +138,7 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
         SDL_GetWindowSize(win, &w, &h);
         float x, y;
         SDL_RenderCoordinatesFromWindow(ren, ev->tfinger.x * (float)w, ev->tfinger.y * (float)h, &x, &y);
+        place(&x, &y); /* without a logical presentation these were window pixels */
         if (ev->type == SDL_EVENT_FINGER_DOWN) {
             if (++fingers == 3) toggle_keyboard(win);
             if (!have_finger && fingers == 1) {
@@ -182,7 +206,10 @@ int portable_poll(SDL_Window *win, SDL_Renderer *ren, SDL_Event *ev) {
     while (SDL_PollEvent(ev)) {
         /* fingers are converted in take(), from their window-relative positions */
         if (ev->type < SDL_EVENT_FINGER_DOWN || ev->type > SDL_EVENT_FINGER_CANCELED)
+        {
             SDL_ConvertEventToRenderCoordinates(ren, ev);
+            place_event(ev);
+        }
         if (!take(win, ren, ev)) return 1;
     }
     Uint64 now = SDL_GetTicks();

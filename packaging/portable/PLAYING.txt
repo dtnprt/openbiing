@@ -10,6 +10,10 @@ tree: that gives a folder containing BIPRO.EXE and DATA. Copy that folder, named
   Android          Android/data/org.biingengine.biing/files/game   (start the app once, then copy by USB or adb)
   Switch           sdmc:/switch/biing/game
 
+Menus: open the game's desktop (Bing-Desktop) and use its menu bar. "Datei" loads, saves and quits; "Optionen"
+skips the notice, intro or title picture at the next start; "Fenster" chooses picture size and smoothing. The
+choices are kept in game/BIINGENG.CFG.
+
 Saved games are written into game/GAMES. Keep that folder when you replace the program.
 
 Controls

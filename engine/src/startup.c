@@ -84,6 +84,11 @@ static void open_stage(Startup *s) {
 }
 
 int startup_open(Startup *s, const char *root, struct Sound *sound, int write_marker, int marker, uint32_t seed) {
+    return startup_open_without(s, root, sound, write_marker, marker, seed, 0);
+}
+
+int startup_open_without(Startup *s, const char *root, struct Sound *sound, int write_marker, int marker, uint32_t seed,
+                         unsigned skip) {
     memset(s, 0, sizeof *s);
     snprintf(s->root, sizeof s->root, "%s", root);
     s->sound = sound;
@@ -91,7 +96,9 @@ int startup_open(Startup *s, const char *root, struct Sound *sound, int write_ma
     s->marker = marker;
     s->seed = seed;
     startup_config(s, root);
-    s->nplan = startup_plan(s->intro_on, s->tutorial_on, s->cd, s->plan);
+    int plan[8], n = startup_plan(s->intro_on, s->tutorial_on, s->cd, plan);
+    for (int i = 0; i < n; i++)
+        if (plan[i] == START_GAME || !(skip & 1u << plan[i])) s->plan[s->nplan++] = plan[i];
     open_stage(s);
     return 0;
 }

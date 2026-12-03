@@ -77,9 +77,11 @@
 #include "fixes.h"
 #include "game.h"
 #include "inspector.h"
+#include "menu.h"
 #include "midi_host.h"
 #include "host.h"
 #include "startup.h"
+#include "view.h"
 
 #define DISPLAY_H 480
 #define BUFFER_Y 20
@@ -115,7 +117,10 @@ static void intro_units(Biing *b, long n) {
     }
 }
 
-static void compose(Biing *b, uint32_t *display) {
+static void draw_cursor(Biing *b, uint32_t *display);
+
+/* the picture without the pointer, so that the window build can put its menu between the two */
+static void compose_scene(Biing *b, uint32_t *display) {
     if (g_intro) {
         startup_render(&g_start, &g_screen);
         intro_compose(&g_screen, display);
@@ -127,6 +132,11 @@ static void compose(Biing *b, uint32_t *display) {
     for (int i = 0; i < SCREEN_W * DISPLAY_H; i++) display[i] = 0xFF000000u;
     for (int y = 0; y < SCREEN_H; y++)
         for (int x = 0; x < SCREEN_W; x++) display[(y + BUFFER_Y) * SCREEN_W + x] = rgb[y * SCREEN_W + x];
+}
+
+static void draw_cursor(Biing *b, uint32_t *display) {
+    if (g_intro) return;
+    const uint8_t *pal = biing_palette(b);
     /* Cursor: image 0 cut into four 32-pixel columns; shape 1 while the button is held. Its top-left pixel
      * is the hotspot, colour 0 transparent, clipped at x 640 and below buffer row 440. */
     const Image *img = b->ui.cache[0];
@@ -139,6 +149,162 @@ static void compose(Biing *b, uint32_t *display) {
             if (!c || sx >= SCREEN_W || sy >= SCREEN_H) continue;
             display[(sy + BUFFER_Y) * SCREEN_W + sx] = palette_rgb(pal, c);
         }
+}
+
+static void compose(Biing *b, uint32_t *display) {
+    compose_scene(b, display);
+    draw_cursor(b, display);
+}
+
+/* The window's picture and menus: the settings are kept in the game folder (menu.h). */
+#define SCREEN_DESKTOP 97
+#define SCREEN_TITLE 56
+static struct {
+    Settings set;
+    int menu, hover, logical;
+    SDL_Texture *source, *big, *step; /* the picture, its doubled copy, the whole-number enlargement */
+    int big_failed, step_k;
+    char path[1200];
+} g_view;
+
+static void view_open(Biing *b) {
+    memset(&g_view, 0, sizeof g_view);
+    game_path(&b->assets, "BIINGENG.CFG", g_view.path, sizeof g_view.path);
+    settings_load(g_view.path, &g_view.set);
+    const char *env = getenv("BIING_VIEW");
+    if (env && view_parse(env) >= 0) g_view.set.view = view_parse(env);
+    g_view.menu = MENU_NONE;
+    g_view.hover = -1;
+    g_view.logical = 1;
+    portable_set_view(NULL);
+}
+
+/* The rows of the display that show something: the intro all of them, the game its 400 picture rows and the 40 of
+ * the "Hilfe!" strip below only while something is in them. */
+static void view_rows(Biing *b, int *top, int *rows) {
+    *top = 0, *rows = DISPLAY_H;
+    if (g_intro) return;
+    const uint8_t *pal = biing_palette(b);
+    *top = BUFFER_Y, *rows = 400;
+    for (int i = 400 * SCREEN_W; i < SCREEN_W * SCREEN_H; i++)
+        if (palette_rgb(pal, b->screen.px[i]) & 0xFFFFFF) {
+            *rows = SCREEN_H;
+            return;
+        }
+}
+
+static void view_close(void) {
+    SDL_DestroyTexture(g_view.big);
+    SDL_DestroyTexture(g_view.step);
+    g_view.big = g_view.step = NULL;
+}
+
+/* The shown rows of the picture into dst (NULL: all rows to the logical presentation) with the chosen smoothing;
+ * sx, sy = the final enlargement. */
+static void enlarge(SDL_Renderer *ren, SDL_Texture *tex, const uint32_t *display, int top, int rows,
+                    const SDL_FRect *dst, float sx, float sy) {
+    int filter = g_view.set.filter, zoom = 1;
+    SDL_Texture *from = tex;
+    if (filter == FILTER_EDGES) {
+        static uint32_t big[4 * SCREEN_W * DISPLAY_H];
+        if (!g_view.big && !g_view.big_failed) {
+            g_view.big = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, 2 * SCREEN_W,
+                                           2 * DISPLAY_H);
+            g_view.big_failed = !g_view.big;
+        }
+        if (g_view.big) {
+            view_double(display, SCREEN_W, DISPLAY_H, big);
+            SDL_UpdateTexture(g_view.big, NULL, big, 2 * SCREEN_W * 4);
+            from = g_view.big, zoom = 2, sx /= 2, sy /= 2;
+        }
+    }
+    SDL_FRect src = {0, (float)(top * zoom), (float)(SCREEN_W * zoom), (float)(rows * zoom)};
+    int k = filter == FILTER_SHARP || filter == FILTER_EDGES ? view_prescale(sx, sy) : 1;
+    if (k > 1) {
+        int w = SCREEN_W * zoom * k, h = DISPLAY_H * zoom * k;
+        if (g_view.step_k != zoom * k) SDL_DestroyTexture(g_view.step), g_view.step = NULL;
+        if (!g_view.step) {
+            g_view.step = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
+            g_view.step_k = zoom * k;
+        }
+        SDL_FRect up = {0, 0, (float)(SCREEN_W * zoom * k), (float)(rows * zoom * k)};
+        SDL_SetTextureScaleMode(from, SDL_SCALEMODE_NEAREST);
+        if (g_view.step && SDL_SetRenderTarget(ren, g_view.step)) {
+            SDL_RenderTexture(ren, from, &src, &up);
+            SDL_SetRenderTarget(ren, NULL);
+            SDL_SetTextureScaleMode(g_view.step, SDL_SCALEMODE_LINEAR);
+            SDL_RenderTexture(ren, g_view.step, &up, dst);
+            return;
+        }
+    }
+    SDL_SetTextureScaleMode(from, filter == FILTER_PIXEL ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
+    SDL_RenderTexture(ren, from, &src, dst);
+}
+
+static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *display) {
+    int top, rows, w, h;
+    compose_scene(b, display);
+    view_rows(b, &top, &rows);
+    if (!g_intro && b->ui.current != SCREEN_DESKTOP) g_view.menu = MENU_NONE;
+    if (!g_intro)
+        menu_draw(display, &b->fonts[7], b->prog.charmap, g_view.menu, &g_view.set, g_view.hover,
+                  program_english(&b->prog));
+    draw_cursor(b, display);
+    SDL_UpdateTexture(tex, NULL, display, SCREEN_W * 4);
+    int logical = g_view.set.view == VIEW_ORIGINAL;
+    if (logical != g_view.logical) {
+        SDL_SetRenderLogicalPresentation(ren, SCREEN_W, DISPLAY_H,
+                                         logical ? SDL_LOGICAL_PRESENTATION_LETTERBOX : SDL_LOGICAL_PRESENTATION_DISABLED);
+        g_view.logical = logical;
+    }
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);
+    SDL_RenderClear(ren);
+    if (logical || !SDL_GetCurrentRenderOutputSize(ren, &w, &h)) {
+        portable_set_view(NULL);
+        float s = 1;
+        if (SDL_GetCurrentRenderOutputSize(ren, &w, &h)) s = SDL_min((float)w / SCREEN_W, (float)h / DISPLAY_H);
+        enlarge(ren, tex, display, 0, DISPLAY_H, NULL, s, s);
+    } else {
+        ViewLayout l = view_layout(g_view.set.view, w, h, top, rows);
+        SDL_FRect dst = {l.x, l.y, l.w, l.h};
+        portable_set_view(&l);
+        enlarge(ren, tex, display, (int)l.src_y, (int)l.src_h, &dst, l.w / SCREEN_W, l.h / l.src_h);
+    }
+    SDL_RenderPresent(ren);
+}
+
+/* what a hotspot of the loaded program's screen does, by its number */
+static void hotspot(Biing *b, int screen, unsigned id) {
+    const Script *s = &b->prog.screens[screen];
+    for (int i = 0; i < s->count; i++)
+        if (s->rec[i].op == OP_HOTSPOT && s->rec[i].id == id) {
+            biing_routine(b, s->rec[i].click);
+            return;
+        }
+}
+
+/* The menus under the desktop's menu bar; 1 when they take this press of the left button. */
+static int menu_press(Biing *b, float x, float y) {
+    if (b->ui.current != SCREEN_DESKTOP) return 0;
+    int title = menu_title(x, y);
+    if (g_view.menu == MENU_NONE) {
+        if (title == MENU_NONE) return 0;
+        g_view.menu = title, g_view.hover = -1;
+        return 1;
+    }
+    int menu = g_view.menu, item = menu_item(menu, x, y);
+    g_view.menu = title != MENU_NONE && title != menu ? title : MENU_NONE;
+    g_view.hover = -1;
+    if (item < 0) return 1;
+    if (menu == MENU_FILE) { /* the desktop's own "Spielstand" window: load, save, quit */
+        static const unsigned id[FILE_ITEMS] = {32, 33, 2};
+        hotspot(b, SCREEN_DESKTOP, id[item]);
+        return 1;
+    }
+    if (menu == MENU_OPTIONS) g_view.menu = menu; /* stays open: several boxes can be ticked */
+    menu_apply(menu, item, &g_view.set);
+    if (settings_save(g_view.path, &g_view.set)) fprintf(stderr, "[ERROR] cannot write %s\n", g_view.path);
+    return 1;
 }
 
 static void load_cursor(Biing *b) {
@@ -577,7 +743,11 @@ static int run_headless_scripted(Biing *b, const char *out, int nsteps, char **s
 /* The start sequence in the window, in real time; returns when the game's turn has come or the window was closed. */
 static void run_start_window(Biing *b, SDL_Window *win, SDL_Renderer *ren, SDL_Texture *tex, SDL_AudioStream *audio,
                              uint32_t *display) {
-    startup_open(&g_start, b->assets.root, &b->sound, 1, -1, (uint32_t)SDL_GetTicksNS());
+    unsigned skip = 0;
+    if (g_view.set.skip_notice) skip |= 1u << START_PRE;
+    if (g_view.set.skip_intro) skip |= 1u << START_RELO | 1u << START_BINT | 1u << START_ENCODE;
+    if (skip) startup_open_without(&g_start, b->assets.root, &b->sound, 1, -1, (uint32_t)SDL_GetTicksNS(), skip);
+    else startup_open(&g_start, b->assets.root, &b->sound, 1, -1, (uint32_t)SDL_GetTicksNS());
     g_intro = !startup_done(&g_start);
     if (!g_intro) {
         startup_free(&g_start);
@@ -616,11 +786,7 @@ static void run_start_window(Biing *b, SDL_Window *win, SDL_Renderer *ren, SDL_T
                 SDL_PutAudioStreamData(audio, b->sound.out, b->sound.out_frames * 4);
             }
         }
-        compose(b, display);
-        SDL_UpdateTexture(tex, NULL, display, SCREEN_W * 4);
-        SDL_RenderClear(ren);
-        SDL_RenderTexture(ren, tex, NULL, NULL);
-        SDL_RenderPresent(ren);
+        present(b, ren, tex, display);
     }
     if (g_intro) startup_free(&g_start), g_intro = 0;
     memset(b->sound.out, 0, sizeof b->sound.out);
@@ -667,7 +833,10 @@ static int run_window(Biing *b, int intro, int inspect) {
         midi_add_sink(&b->sound.midi, midi_assembler_byte, &midi_asm);
         fprintf(stderr, "[INFO] MIDI music (MCARD %s) on %s\n", b->sound.mcard == 7 ? "GM" : "ROL", midi_host_name(midi));
     }
+    view_open(b);
     if (intro) run_start_window(b, win, ren, tex, audio, display);
+    /* past the title picture, as a click on its face */
+    if (g_view.set.skip_title && !inspect && b->ui.current == SCREEN_TITLE) hotspot(b, SCREEN_TITLE, 1);
 
     Inspector inspector = {0};
     ControlLine inspector_line = {0};
@@ -734,8 +903,9 @@ static int run_window(Biing *b, int intro, int inspect) {
                  * "Idle blanking") */
                 b->mouse_qx = SDL_clamp((int)(x * 4), 0, 4 * SCREEN_W - 1);
                 b->mouse_qy = SDL_clamp((int)((y - BUFFER_Y) * 4), 0, 4 * SCREEN_H - 1);
+                g_view.hover = menu_item(g_view.menu, x, y);
                 if (ev.type != SDL_EVENT_MOUSE_MOTION && ev.button.button == SDL_BUTTON_LEFT)
-                    held = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+                    held = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !menu_press(b, x, y);
             }
         }
         /* Pausing freezes simulation and UI actions together. Drop held input and queued
@@ -770,11 +940,7 @@ static int run_window(Biing *b, int intro, int inspect) {
                  paused ? " [PAUSED]" : "", biing_clock(b, TAIL_DAY),
                  biing_clock(b, TAIL_HOUR), biing_clock(b, TAIL_MINUTE), b->ui.current, b->ui.mouse_x, b->ui.mouse_y);
         SDL_SetWindowTitle(win, title);
-        compose(b, display);
-        SDL_UpdateTexture(tex, NULL, display, SCREEN_W * 4);
-        SDL_RenderClear(ren);
-        SDL_RenderTexture(ren, tex, NULL, NULL);
-        SDL_RenderPresent(ren);
+        present(b, ren, tex, display);
     }
     if (midi) { /* the program end reaches the synthesizer before it closes */
         sound_midi_finish(&b->sound);
@@ -782,6 +948,7 @@ static int run_window(Biing *b, int intro, int inspect) {
         midi_host_close(midi);
     }
     if (audio) SDL_DestroyAudioStream(audio);
+    view_close();
     SDL_DestroyTexture(tex);
     SDL_DestroyRenderer(ren);
     SDL_DestroyWindow(win);

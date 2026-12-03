@@ -5,6 +5,8 @@
 #include <SDL3/SDL.h>
 #include <stddef.h>
 
+#include "view.h"
+
 #if defined(SDL_PLATFORM_ANDROID) || defined(__SWITCH__)
 #define PORTABLE_HANDHELD 1
 #else
@@ -19,4 +21,7 @@ int portable_find_game(char *buf, size_t n);
 /* SDL_PollEvent with coordinates already converted to the 640x480 picture, and with fingers and gamepads turned into
  * mouse events. */
 int portable_poll(SDL_Window *win, SDL_Renderer *ren, SDL_Event *ev);
+
+/* The picture's place while the renderer has no logical presentation; NULL when SDL's presentation does the job. */
+void portable_set_view(const ViewLayout *layout);
 #endif
