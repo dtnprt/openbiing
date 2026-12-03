@@ -57,11 +57,16 @@ Windows program has not been run.
 
 ## Mods
 
-The window build loads `game/mods/images/NNNN.png` in place of numbered image NNNN. Only that image set, only at the
-original size, only in the game's 256 colours (nearest colour; an unchanged colour keeps its index). The start
-programs' sprites, pictures and fonts cannot be replaced, and there are no higher resolutions yet. A rejected file is
-reported in the log only. Headless pictures and the other command line programs ignore mods. All 1,401 exported
-images of the German disk version read back identical.
+The window build loads `game/mods/images/NNNN.png` in place of numbered image NNNN. At the original size it is shown
+in the game's 256 colours (nearest colour; an unchanged colour keeps its index). At 2 to 4 times the size it is shown
+in true colour wherever the game's buffer still shows that picture's own pixels; text and objects drawn over it stay
+as the game draws them. Its outline stays the original's (gaps and transparent pixels are not refined), a picture is
+only known there once the screen layer has drawn it and while a third of it is visible, and it is not used while the
+screen is blanked. A 640 wide picture may be wider still: the sides fill the window's borders, without hotspots or
+animation, and only where there are borders. The start programs' sprites and pictures, the fonts and the pointer
+cannot be replaced at higher resolution. Large pictures stay in memory once loaded (a 4x background is about 16 MB).
+A rejected file is reported in the log only. Headless pictures and the other command line programs ignore mods. All
+1,401 exported images of the German disk version read back identical.
 
 ## What has been verified
 

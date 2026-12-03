@@ -26,8 +26,11 @@ and manifest.csv (source file, size, screen position, transparent index, palette
 them to yourself.
 
 Own pictures (mods): put a PNG into game/mods/images/ under the number it has in the export, e.g.
-game/mods/images/0001.png; it replaces that picture. Keep the original's width and height; colours are matched to the
-game's 256, transparent pixels stay transparent. "Optionen", "Eigene Bilder (Mods)" switches them off and on; a
+game/mods/images/0001.png; it replaces that picture. At the original's width and height its colours are matched to
+the game's 256, transparent pixels stay transparent. At 2, 3 or 4 times the width and height (an AI upscale) it is
+shown in true colour. Widescreen: a full-width background (640 wide) may be wider still, for example 1780 x 800 for
+the 640 x 400 office at double size; the middle 1280 columns are the game's picture, the rest fills the black borders
+beside it (not in "Original mit Rand" or "Ganzer Bildschirm"). "Optionen", "Eigene Bilder (Mods)" switches them off and on; a
 change shows when the screen is drawn anew. Only the numbered images can be replaced so far.
 
 Controls

@@ -50,6 +50,12 @@ typedef struct {
      * draws every span pixel, colour 0 included, and leaves the gaps (docs/screens.md, "Image blitter", SCR-6).
      * Kept apart from px so the pixel digests of the asset parity stay as they are. */
     uint8_t *mask;
+    /* a larger replacement picture (mods.h, hires.h): hik times the size, 0xAARRGGBB; NULL from the game's files */
+    uint32_t *hi;
+    int hik;
+    /* a wider background: the whole picture, hik (w x h) plus wide_side columns on each side; else NULL */
+    uint32_t *wide;
+    int wide_side;
 } Image;
 
 /* "DATA/a/b/c" for an index below 3,600; returns 0 on success. */

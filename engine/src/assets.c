@@ -198,7 +198,7 @@ int image_load(const Game *g, int index, Image *img) {
     Blob b;
     if (blob_read(path, &b)) return -1;
     const IxyEntry *e = &g->ixy[index];
-    *img = (Image){index, e->w, e->h, e->x, e->y, 0, malloc((size_t)e->w * e->h), NULL};
+    *img = (Image){index, e->w, e->h, e->x, e->y, 0, malloc((size_t)e->w * e->h), NULL, NULL, 0, NULL, 0};
     int rle = b.size >= 2 && be16(b.data) == IMG_RLE;
     if (rle) img->mask = malloc((size_t)e->w * e->h);
     int rc = img->px && (!rle || img->mask)
@@ -216,7 +216,7 @@ int image_load(const Game *g, int index, Image *img) {
 
 void image_free(Image *img) {
     free(img->px);
-    free(img->mask);
+    free(img->mask), free(img->hi), free(img->wide);
     img->px = NULL;
     img->mask = NULL;
 }

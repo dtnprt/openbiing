@@ -43,6 +43,9 @@ struct Dulog {
      * pictures (mods.h); NULL none */
     void (*replace_hook)(void *ctx, Image *img);
     void *replace_ctx;
+    /* called after every image draw with its buffer position (hires.h); NULL none */
+    void (*drawn_hook)(void *ctx, const Image *img, int x, int y);
+    void *drawn_ctx;
 };
 
 void dulog_init(Dulog *d, const Game *g, const Program *p, Surface *s, RoutineFn call, void *user);

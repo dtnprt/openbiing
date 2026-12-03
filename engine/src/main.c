@@ -77,6 +77,7 @@
 #include "desktop.h"
 #include "fixes.h"
 #include "game.h"
+#include "hires.h"
 #include "inspector.h"
 #include "menu.h"
 #include "midi_host.h"
@@ -170,16 +171,26 @@ static struct {
     unsigned grey; /* lines of "Datei" without their file */
     char path[1200], mods[1200];
     int mods_shown; /* the setting the cached images were read with */
+    HiLayer hi;     /* larger replacement pictures (hires.h) */
+    SDL_Texture *large, *wide;
+    int large_k;
+    const uint32_t *wide_of; /* the pixels in the wide texture */
 } g_view;
 
 static void replace_image(void *ctx, Image *img) {
     if (g_view.set.mods) mods_apply(&((Biing *)ctx)->assets, g_view.mods, img);
 }
 
+static void note_drawn(void *ctx, const Image *img, int x, int y) {
+    (void)ctx;
+    hires_note(&g_view.hi, img, x, y);
+}
+
 static void mod_choice(Biing *b) {
     if (g_view.mods_shown == g_view.set.mods) return;
     g_view.mods_shown = g_view.set.mods;
     dulog_reload(&b->ui);
+    g_view.wide_of = NULL; /* new pixels, perhaps at an old address */
 }
 
 static void sound_choices(Biing *b) {
@@ -212,6 +223,7 @@ static void view_open(Biing *b) {
     game_path(&b->assets, MODS_DIR, g_view.mods, sizeof g_view.mods);
     b->ui.replace_hook = replace_image;
     b->ui.replace_ctx = b;
+    b->ui.drawn_hook = note_drawn;
     g_view.mods_shown = -1;
     mod_choice(b); /* also rereads what is cached already */
     /* a copied game folder may lack the empty GAMES, and then every save fails without a word */
@@ -237,7 +249,10 @@ static void view_rows(Biing *b, int *top, int *rows) {
 static void view_close(void) {
     SDL_DestroyTexture(g_view.big);
     SDL_DestroyTexture(g_view.step);
-    g_view.big = g_view.step = NULL;
+    SDL_DestroyTexture(g_view.large);
+    SDL_DestroyTexture(g_view.wide);
+    g_view.big = g_view.step = g_view.large = g_view.wide = NULL;
+    g_view.wide_of = NULL;
 }
 
 /* The shown rows of the picture into dst (NULL: all rows to the logical presentation) with the chosen smoothing;
@@ -282,6 +297,80 @@ static void enlarge(SDL_Renderer *ren, SDL_Texture *tex, const uint32_t *display
     SDL_RenderTexture(ren, from, &src, dst);
 }
 
+/* The picture with the larger replacement pictures, as a texture k times the display; NULL while none shows. */
+static SDL_Texture *large_picture(Biing *b, SDL_Renderer *ren, const uint32_t *display, int *k_out) {
+    static uint32_t out[HIRES_MAX * HIRES_MAX * SCREEN_W * DISPLAY_H], covered[SCREEN_W * DISPLAY_H];
+    /* not while the screen is blanked: the larger pictures know nothing of the palette */
+    if (g_intro || !g_view.set.mods || memcmp(biing_palette(b), b->assets.palette, 768)) return NULL;
+    int k = hires_scale(&g_view.hi, &b->screen);
+    if (!k) return NULL;
+    if (g_view.large_k != k) SDL_DestroyTexture(g_view.large), g_view.large = NULL;
+    int fresh = !g_view.large;
+    if (!g_view.large) {
+        g_view.large = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, k * SCREEN_W,
+                                         k * DISPLAY_H);
+        g_view.large_k = k;
+        if (!g_view.large) return NULL;
+    }
+    memset(covered, 0, sizeof covered); /* where the menu and the pointer are */
+    menu_draw(covered, &b->fonts[7], b->prog.charmap, g_view.menu, &g_view.set, g_view.hover,
+              g_view.menu == MENU_FILE ? g_view.grey : 0, program_english(&b->prog));
+    if (!portable_pointer_hidden()) draw_cursor(b, covered);
+    /* composing the large picture is work: only when something changed */
+    static uint32_t seen[SCREEN_W * DISPLAY_H], seen_covered[SCREEN_W * DISPLAY_H];
+    static HiLayer layer;
+    static int seen_filter;
+    if (!fresh && seen_filter == g_view.set.filter && !memcmp(seen, display, sizeof seen) &&
+        !memcmp(seen_covered, covered, sizeof covered) && !memcmp(&layer, &g_view.hi, sizeof layer)) {
+        *k_out = k;
+        return g_view.large;
+    }
+    memcpy(seen, display, sizeof seen), memcpy(seen_covered, covered, sizeof covered);
+    memcpy(&layer, &g_view.hi, sizeof layer), seen_filter = g_view.set.filter;
+    if (k == 2 && g_view.set.filter == FILTER_EDGES) view_double(display, SCREEN_W, DISPLAY_H, out);
+    else
+        for (int y = 0; y < k * DISPLAY_H; y++)
+            for (int x = 0; x < k * SCREEN_W; x++) out[y * k * SCREEN_W + x] = display[y / k * SCREEN_W + x / k];
+    hires_overlay(&g_view.hi, &b->screen, BUFFER_Y, covered, k, out);
+    SDL_UpdateTexture(g_view.large, NULL, out, k * SCREEN_W * 4);
+    SDL_SetTextureScaleMode(g_view.large, g_view.set.filter == FILTER_PIXEL ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
+    *k_out = k;
+    return g_view.large;
+}
+
+/* enlarge(), or the larger picture's rows as they are */
+static void show(SDL_Renderer *ren, SDL_Texture *tex, const uint32_t *display, SDL_Texture *large, int k, int top,
+                 int rows, const SDL_FRect *dst, float sx, float sy) {
+    if (!large) {
+        enlarge(ren, tex, display, top, rows, dst, sx, sy);
+        return;
+    }
+    SDL_FRect src = {0, (float)(top * k), (float)(SCREEN_W * k), (float)(rows * k)};
+    SDL_RenderTexture(ren, large, &src, dst);
+}
+
+/* A wider background's two sides in the borders beside the picture in dst, which shows the display rows from src_y. */
+static void borders(SDL_Renderer *ren, const SDL_FRect *dst, float src_y, float src_h) {
+    const HiPlace *p = hires_wide(&g_view.hi);
+    if (!p) return;
+    const Image *img = p->img;
+    int m = img->hik, side = img->wide_side, w = m * img->w + 2 * side, h = m * img->h;
+    if (g_view.wide_of != img->wide) {
+        SDL_DestroyTexture(g_view.wide);
+        g_view.wide = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
+        if (!g_view.wide || !SDL_UpdateTexture(g_view.wide, NULL, img->wide, w * 4)) return;
+        g_view.wide_of = img->wide;
+    }
+    SDL_SetTextureScaleMode(g_view.wide, g_view.set.filter == FILTER_PIXEL ? SDL_SCALEMODE_NEAREST : SDL_SCALEMODE_LINEAR);
+    float sx = dst->w / (float)SCREEN_W, sy = dst->h / src_h, wide = (float)side / (float)m * sx;
+    float y = dst->y + ((float)(BUFFER_Y + p->y) - src_y) * sy;
+    SDL_FRect left = {0, 0, (float)side, (float)h}, right = {(float)(w - side), 0, (float)side, (float)h};
+    float tall = (float)img->h * sy;
+    SDL_FRect to_left = {dst->x - wide, y, wide, tall}, to_right = {dst->x + dst->w, y, wide, tall};
+    SDL_RenderTexture(ren, g_view.wide, &left, &to_left);
+    SDL_RenderTexture(ren, g_view.wide, &right, &to_right);
+}
+
 static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *display) {
     int top, rows, w, h;
     sound_choices(b);
@@ -293,6 +382,8 @@ static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *dis
                   g_view.menu == MENU_FILE ? g_view.grey : 0, program_english(&b->prog));
     if (!portable_pointer_hidden()) draw_cursor(b, display);
     SDL_UpdateTexture(tex, NULL, display, SCREEN_W * 4);
+    int k = 1;
+    SDL_Texture *large = large_picture(b, ren, display, &k);
     int logical = g_view.set.view == VIEW_ORIGINAL;
     if (logical != g_view.logical) {
         SDL_SetRenderLogicalPresentation(ren, SCREEN_W, DISPLAY_H,
@@ -305,12 +396,13 @@ static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *dis
         portable_set_view(NULL);
         float s = 1;
         if (SDL_GetCurrentRenderOutputSize(ren, &w, &h)) s = SDL_min((float)w / SCREEN_W, (float)h / DISPLAY_H);
-        enlarge(ren, tex, display, 0, DISPLAY_H, NULL, s, s);
+        show(ren, tex, display, large, k, 0, DISPLAY_H, NULL, s, s);
     } else {
         ViewLayout l = view_layout(g_view.set.view, w, h, top, rows);
         SDL_FRect dst = {l.x, l.y, l.w, l.h};
         portable_set_view(&l);
-        enlarge(ren, tex, display, (int)l.src_y, (int)l.src_h, &dst, l.w / SCREEN_W, l.h / l.src_h);
+        show(ren, tex, display, large, k, (int)l.src_y, (int)l.src_h, &dst, l.w / SCREEN_W, l.h / l.src_h);
+        if (large) borders(ren, &dst, (float)(int)l.src_y, (float)(int)l.src_h);
     }
     SDL_RenderPresent(ren);
 }

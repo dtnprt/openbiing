@@ -2,6 +2,9 @@
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
+#include <stdlib.h>
+
+#include "hires.h"
 
 /* the opaque pixel's index: the one it had if that still shows its colour, else the nearest from first up */
 static uint8_t index_of(const uint8_t pal[768], const uint8_t *rgb, uint8_t was, int first) {
@@ -17,6 +20,20 @@ static uint8_t index_of(const uint8_t pal[768], const uint8_t *rgb, uint8_t was,
     return (uint8_t)best;
 }
 
+/* the m x m block at (left, top), the colours weighted by their opacity */
+static void average(const SDL_Surface *s, int left, int top, int m, uint8_t out[4]) {
+    unsigned sum[3] = {0}, alpha = 0;
+    for (int j = 0; j < m; j++) {
+        const uint8_t *p = (const uint8_t *)s->pixels + (size_t)(top + j) * (size_t)s->pitch + (size_t)left * 4;
+        for (int i = 0; i < m; i++, p += 4) {
+            for (int c = 0; c < 3; c++) sum[c] += (unsigned)p[c] * p[3];
+            alpha += p[3];
+        }
+    }
+    for (int c = 0; c < 3; c++) out[c] = (uint8_t)(alpha ? (sum[c] + alpha / 2) / alpha : 0);
+    out[3] = (uint8_t)(alpha / (unsigned)(m * m));
+}
+
 int mods_apply(const Game *g, const char *dir, Image *img) {
     char path[1400];
     snprintf(path, sizeof path, "%s/images/%04d.png", dir, img->index);
@@ -28,23 +45,48 @@ int mods_apply(const Game *g, const char *dir, Image *img) {
         SDL_Log("mod %s: %s", path, SDL_GetError());
         return -1;
     }
-    if (s->w != img->w || s->h != img->h) {
-        SDL_Log("mod %s: %dx%d, the game's image is %dx%d (other sizes are not supported yet)", path, s->w, s->h,
-                img->w, img->h);
+    int m = img->h > 0 ? s->h / img->h : 0;
+    int extra = s->w - m * img->w; /* a full-width background may be wider: the rest shows beside the game */
+    int fits = m >= 1 && m <= HIRES_MAX && s->h == m * img->h &&
+               (!extra || (img->w == SCREEN_W && extra > 0 && !(extra & 1) && extra <= m * SCREEN_W));
+    if (!fits) {
+        SDL_Log("mod %s: %dx%d, the game's image is %dx%d: only 1 to %d times that size (full-width pictures may be "
+                "wider, up to twice, by an even number of columns)",
+                path, s->w, s->h, img->w, img->h, HIRES_MAX);
         SDL_DestroySurface(s);
         return -1;
     }
-    int keyed = img->flags == IMG_RAW_40; /* colour 0 transparent */
-    for (int y = 0; y < img->h; y++) {
+    int side = extra / 2, mw = m * img->w;
+    uint32_t *hi = m > 1 || side ? malloc((size_t)mw * (size_t)s->h * sizeof *hi) : NULL;
+    uint32_t *wide = side ? malloc((size_t)s->w * (size_t)s->h * sizeof *wide) : NULL;
+    if (((m > 1 || side) && !hi) || (side && !wide)) {
+        SDL_Log("mod %s: out of memory", path);
+        free(hi), free(wide);
+        SDL_DestroySurface(s);
+        return -1;
+    }
+    for (int y = 0; hi && y < s->h; y++) {
         const uint8_t *p = (const uint8_t *)s->pixels + (size_t)y * (size_t)s->pitch;
-        for (int x = 0; x < img->w; x++, p += 4) {
-            size_t k = (size_t)y * (size_t)img->w + (size_t)x;
-            int opaque = p[3] >= 128;
-            if (img->mask) img->mask[k] = (uint8_t)opaque;
-            if (opaque) img->px[k] = index_of(g->palette, p, img->px[k], keyed);
-            else if (keyed) img->px[k] = 0;
+        for (int x = 0; x < s->w; x++, p += 4) {
+            uint32_t c = (uint32_t)p[3] << 24 | (uint32_t)p[0] << 16 | (uint32_t)p[1] << 8 | p[2];
+            if (wide) wide[(size_t)y * (size_t)s->w + (size_t)x] = c;
+            if (x >= side && x < side + mw) hi[(size_t)y * (size_t)mw + (size_t)(x - side)] = c;
         }
     }
+    int keyed = img->flags == IMG_RAW_40; /* colour 0 transparent */
+    for (int y = 0; y < img->h; y++)
+        for (int x = 0; x < img->w; x++) {
+            size_t k = (size_t)y * (size_t)img->w + (size_t)x;
+            uint8_t rgba[4];
+            average(s, side + x * m, y * m, m, rgba);
+            int opaque = rgba[3] >= 128;
+            if (img->mask) img->mask[k] = (uint8_t)opaque;
+            if (opaque) img->px[k] = index_of(g->palette, rgba, img->px[k], keyed);
+            else if (keyed) img->px[k] = 0;
+        }
+    free(img->hi), free(img->wide);
+    img->hi = hi, img->hik = hi ? m : 0;
+    img->wide = wide, img->wide_side = side;
     SDL_DestroySurface(s);
     return 1;
 }

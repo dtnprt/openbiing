@@ -73,6 +73,7 @@ static const Image *draw_raw(Dulog *d, int index, int dx, int dy) {
     if (d->load_hook) d->load_hook(d->load_ctx, index);
     const Image *img = dulog_image(d, index);
     if (img) blit(d->screen, img, img->x + dx, img->y + dy, image_is_transparent(img));
+    if (img && d->drawn_hook) d->drawn_hook(d->drawn_ctx, img, img->x + dx, img->y + dy);
     return img;
 }
 
