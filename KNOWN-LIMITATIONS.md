@@ -49,11 +49,19 @@ it was written when the app was put in the background, and loading the previous 
 
 `biing-export` (Linux and Windows) writes the numbered images, the start programs' sprites, their two full-screen
 pictures with the animations over them and the fonts as PNG with a manifest. Tutorial videos, texts, sounds and
-music are not exported, and nothing can be loaded back into the game yet. The numbered images are written with the
+music are not exported. The numbered images are written with the
 game screens' palette; where a screen shows one with other colours, the file does not. A sprite without a palette of
 its own borrows its group's first picture's (the manifest says which) or is grey. Run on the German disk version 1.4
 (every item decoded) and on a synthetic folder in the tests; the pictures were checked by eye only in a sample, the
 Windows program has not been run.
+
+## Mods
+
+The window build loads `game/mods/images/NNNN.png` in place of numbered image NNNN. Only that image set, only at the
+original size, only in the game's 256 colours (nearest colour; an unchanged colour keeps its index). The start
+programs' sprites, pictures and fonts cannot be replaced, and there are no higher resolutions yet. A rejected file is
+reported in the log only. Headless pictures and the other command line programs ignore mods. All 1,401 exported
+images of the German disk version read back identical.
 
 ## What has been verified
 

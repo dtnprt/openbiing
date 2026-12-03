@@ -5,7 +5,7 @@
 
 
 void settings_load(const char *path, Settings *s) {
-    *s = (Settings){VIEW_SLIGHT, FILTER_SHARP, 0, 0, 0, 1, 1, 1};
+    *s = (Settings){VIEW_SLIGHT, FILTER_SHARP, 0, 0, 0, 1, 1, 1, 1};
     FILE *f = fopen(path, "r");
     if (!f) return;
     char name[16], value[16];
@@ -16,6 +16,7 @@ void settings_load(const char *path, Settings *s) {
         else if (!strcmp(name, "clean_sound")) s->clean_sound = on;
         else if (!strcmp(name, "background")) s->background = on;
         else if (!strcmp(name, "autosave")) s->autosave = on;
+        else if (!strcmp(name, "mods")) s->mods = on;
         else if (!strcmp(name, "skip_notice")) s->skip_notice = on;
         else if (!strcmp(name, "skip_intro")) s->skip_intro = on;
         else if (!strcmp(name, "skip_title")) s->skip_title = on;
@@ -26,9 +27,9 @@ void settings_load(const char *path, Settings *s) {
 int settings_save(const char *path, const Settings *s) {
     FILE *f = fopen(path, "w");
     if (!f) return -1;
-    int bad = fprintf(f, "view %s\nfilter %s\nskip_notice %d\nskip_intro %d\nskip_title %d\nclean_sound %d\nbackground %d\nautosave %d\n", view_name(s->view),
+    int bad = fprintf(f, "view %s\nfilter %s\nskip_notice %d\nskip_intro %d\nskip_title %d\nclean_sound %d\nbackground %d\nautosave %d\nmods %d\n", view_name(s->view),
                       filter_name(s->filter),                      s->skip_notice, s->skip_intro, s->skip_title, s->clean_sound,
-                      s->background, s->autosave) < 0;
+                      s->background, s->autosave, s->mods) < 0;
     return fclose(f) || bad ? -1 : 0;
 }
 
@@ -69,6 +70,7 @@ static int *option(Settings *s, int item) {
          : item == OPTION_TITLE  ? &s->skip_title
          : item == OPTION_SOUND  ? &s->clean_sound
          : item == OPTION_BACKGROUND ? &s->background
+         : item == OPTION_MODS   ? &s->mods
                                  : &s->autosave;
 }
 
@@ -108,11 +110,11 @@ void menu_draw(uint32_t *d, const Font *font, const uint8_t *charmap, int menu, 
     /* 0x81: u umlaut in the game's character set */
     static const char *const text[2][MENU_COUNT][1 + WINDOW_ITEMS] = {
         {{"Spielstand", "Laden", "Sichern", "Autosave laden", "Vorigen Autosave laden", "Beenden"},
-         {"Beim Start \x81" "berspringen", "Hinweistext", "Vorspann", "Titelbild", "Ton entrauschen", "Hintergrundger\x84usche", "Autosave jede Minute"},
+         {"Beim Start \x81" "berspringen", "Hinweistext", "Vorspann", "Titelbild", "Ton entrauschen", "Hintergrundger\x84usche", "Autosave jede Minute", "Eigene Bilder (Mods)"},
          {"Bildformat und Gl\x84ttung", "Leicht gestreckt", "Unverzerrt", "Ganzer Bildschirm", "Original mit Rand",
           "Scharf", "Kanten gegl\x84ttet", "Weich", "Harte Pixel"}},
         {{"Saved game", "Load", "Save", "Load autosave", "Load previous autosave", "Quit game"},
-         {"Skip at start", "Notice", "Intro", "Title picture", "Reduce sound noise", "Background sounds", "Autosave every minute"},
+         {"Skip at start", "Notice", "Intro", "Title picture", "Reduce sound noise", "Background sounds", "Autosave every minute", "Own pictures (mods)"},
          {"Size and smoothing", "Slightly stretched", "Undistorted", "Whole screen", "Original with border",
           "Sharp", "Smoothed edges", "Soft", "Hard pixels"}},
     };

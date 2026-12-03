@@ -80,6 +80,7 @@
 #include "inspector.h"
 #include "menu.h"
 #include "midi_host.h"
+#include "mods.h"
 #include "host.h"
 #include "startup.h"
 #include "view.h"
@@ -167,8 +168,19 @@ static struct {
     int big_failed, step_k;
     Autosave autosave;
     unsigned grey; /* lines of "Datei" without their file */
-    char path[1200];
+    char path[1200], mods[1200];
+    int mods_shown; /* the setting the cached images were read with */
 } g_view;
+
+static void replace_image(void *ctx, Image *img) {
+    if (g_view.set.mods) mods_apply(&((Biing *)ctx)->assets, g_view.mods, img);
+}
+
+static void mod_choice(Biing *b) {
+    if (g_view.mods_shown == g_view.set.mods) return;
+    g_view.mods_shown = g_view.set.mods;
+    dulog_reload(&b->ui);
+}
 
 static void sound_choices(Biing *b) {
     b->sound.clean = g_view.set.clean_sound;
@@ -197,6 +209,11 @@ static void view_open(Biing *b) {
     g_view.logical = 1;
     portable_set_view(NULL);
     sound_choices(b);
+    game_path(&b->assets, MODS_DIR, g_view.mods, sizeof g_view.mods);
+    b->ui.replace_hook = replace_image;
+    b->ui.replace_ctx = b;
+    g_view.mods_shown = -1;
+    mod_choice(b); /* also rereads what is cached already */
     /* a copied game folder may lack the empty GAMES, and then every save fails without a word */
     char games[1200];
     game_path(&b->assets, "GAMES", games, sizeof games);
@@ -339,6 +356,7 @@ static int menu_press(Biing *b, float x, float y) {
     }
     if (menu == MENU_OPTIONS) g_view.menu = menu; /* stays open: several boxes can be ticked */
     menu_apply(menu, item, &g_view.set);
+    mod_choice(b);
     if (settings_save(g_view.path, &g_view.set)) fprintf(stderr, "[ERROR] cannot write %s\n", g_view.path);
     return 1;
 }

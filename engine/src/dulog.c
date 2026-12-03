@@ -28,11 +28,30 @@ void dulog_free(Dulog *d) {
         }
 }
 
+static int read_image(Dulog *d, int index, Image *img) {
+    if (image_load(d->game, index, img)) return -1;
+    if (d->replace_hook) d->replace_hook(d->replace_ctx, img);
+    return 0;
+}
+
+void dulog_reload(Dulog *d) {
+    for (int i = 0; i < IXY_COUNT; i++) {
+        Image fresh;
+        if (!d->cache[i]) continue;
+        if (read_image(d, i, &fresh)) {
+            fprintf(stderr, "[ERROR] %s\n", asset_error()); /* the cached picture stays */
+            continue;
+        }
+        image_free(d->cache[i]);
+        *d->cache[i] = fresh;
+    }
+}
+
 const Image *dulog_image(Dulog *d, int index) {
     if (index <= 0 || index >= IXY_COUNT) return NULL;
     if (!d->cache[index]) {
         Image *img = malloc(sizeof *img);
-        if (!img || image_load(d->game, index, img)) {
+        if (!img || read_image(d, index, img)) {
             fprintf(stderr, "[ERROR] %s\n", img ? asset_error() : "out of memory");
             free(img);
             return NULL;

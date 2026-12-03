@@ -39,6 +39,10 @@ struct Dulog {
      * blitter"), for the CD audio's stop on a CD read (sound_resource_read); NULL none */
     void (*load_hook)(void *ctx, int index);
     void *load_ctx;
+    /* called with every image just read from the game's files, before it is cached: the window build's replacement
+     * pictures (mods.h); NULL none */
+    void (*replace_hook)(void *ctx, Image *img);
+    void *replace_ctx;
 };
 
 void dulog_init(Dulog *d, const Game *g, const Program *p, Surface *s, RoutineFn call, void *user);
@@ -46,6 +50,9 @@ void dulog_free(Dulog *d);
 
 /* Image cache; NULL (and a log line) if the image cannot be loaded. */
 const Image *dulog_image(Dulog *d, int index);
+/* Reads the cached images again, in place, so that the replace hook's changed answer takes effect with the next
+ * drawing; pointers to cached images stay valid. */
+void dulog_reload(Dulog *d);
 /* Draw image at IXY + (dx, dy); invalidates the hover if it overlaps the retained automatic bounds. */
 void dulog_draw(Dulog *d, int index, int dx, int dy);
 /* The same without hover invalidation. */

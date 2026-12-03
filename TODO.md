@@ -4,7 +4,8 @@
 
 - [x] **Asset-Extraktor:** `biing-export` schreibt Bilder, Sprites, Vorspannbilder, Animationen und Schriften als PNG
   mit `manifest.csv`. Noch ohne Tutorial-Videos, Texte und Ton.
-- [ ] **Mods:** Ersatzbilder laden, etwa hochskalierte oder mit KI hochgerechnete. Dafür muss das Fensterbild in
+- [ ] **Mods:** Stufe 1 ist da (`game/mods/images/NNNN.png` in Originalgröße und Spielfarben). Offen: hochskalierte
+  oder mit KI hochgerechnete Bilder in Echtfarben, dazu Vorspannbilder und Schriften. Dafür muss das Fensterbild in
   höherer Auflösung als 640 × 480 aufgebaut werden können; ohne Mod bleibt alles wie bisher.
 - [ ] **Editor für Skripte und Engine,** lauffähig unter Linux und Windows.
 

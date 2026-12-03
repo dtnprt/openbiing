@@ -34,13 +34,13 @@ if(UNIX AND NOT APPLE)
   target_link_libraries(biingcore PUBLIC m) # the intro programs' sine table
 endif()
 
-find_package(SDL3 REQUIRED CONFIG)
+find_package(SDL3 3.4 REQUIRED CONFIG) # 3.4: SDL_LoadPNG (mods.c)
 if(ANDROID)
-  add_library(biing SHARED src/main.c src/viewer.c src/midi_host.c src/host.c src/autosave.c)
+  add_library(biing SHARED src/main.c src/viewer.c src/midi_host.c src/host.c src/autosave.c src/mods.c)
   set_target_properties(biing PROPERTIES OUTPUT_NAME main) # SDL's activity loads libmain.so
   target_link_libraries(biing PRIVATE log android)
 else()
-  add_executable(biing src/main.c src/viewer.c src/midi_host.c src/host.c src/autosave.c)
+  add_executable(biing src/main.c src/viewer.c src/midi_host.c src/host.c src/autosave.c src/mods.c)
 endif()
 target_link_libraries(biing PRIVATE biingcore SDL3::SDL3)
 # MIDI music to the host (midi_host.c, SND-9): only the window build links the platform's MIDI libraries, so biingcore
@@ -96,6 +96,10 @@ add_executable(test_export tests/test_export.c src/export.c src/png.c)
 target_compile_definitions(test_export PRIVATE SDL_MAIN_HANDLED)
 target_link_libraries(test_export PRIVATE biingcore SDL3::SDL3)
 add_test(NAME export COMMAND test_export ${CMAKE_CURRENT_BINARY_DIR}/export-fixture)
+add_executable(test_mods tests/test_mods.c src/mods.c src/png.c)
+target_compile_definitions(test_mods PRIVATE SDL_MAIN_HANDLED)
+target_link_libraries(test_mods PRIVATE biingcore SDL3::SDL3)
+add_test(NAME mods COMMAND test_mods ${CMAKE_CURRENT_BINARY_DIR}/mods-fixture)
 add_executable(test_autosave tests/test_autosave.c src/autosave.c)
 target_compile_definitions(test_autosave PRIVATE SDL_MAIN_HANDLED)
 target_link_libraries(test_autosave PRIVATE biingcore SDL3::SDL3)
@@ -147,7 +151,7 @@ target_link_libraries(test_savetool PRIVATE biingcore)
 add_test(NAME savetool COMMAND ${CMAKE_COMMAND} -DDRIVER=$<TARGET_FILE:test_savetool>
     -DFIXTURE=${CMAKE_CURRENT_BINARY_DIR}/savetool-fixture -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_savetool.cmake)
 # Real headless entry point with synthetic frame/open callbacks and a portable failing trace stream.
-add_executable(test_shot tests/test_shot.c src/main.c src/midi_host.c src/host.c src/autosave.c)
+add_executable(test_shot tests/test_shot.c src/main.c src/midi_host.c src/host.c src/autosave.c src/mods.c)
 target_compile_definitions(test_shot PRIVATE SDL_MAIN_HANDLED main=shot_main biing_open=shot_test_open
     biing_close=shot_test_close biing_frame=shot_test_frame biing_interrupt=shot_test_interrupt fopen=shot_test_fopen
     startup_open=shot_test_startup_open startup_advance=shot_test_startup_advance)
@@ -160,7 +164,7 @@ add_test(NAME window_focus COMMAND test_shot window-focus)
 set_tests_properties(window_input window_mouse window_focus PROPERTIES TIMEOUT 15
     ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;BIING_MIDI_OUT=none;BIING_FIXES=off;BIING_VIEW=original")
 # Real window audio submission and device consumption, with synthetic game/startup sound only.
-add_executable(test_window_audio tests/test_window_audio.c src/main.c src/midi_host.c src/host.c src/autosave.c)
+add_executable(test_window_audio tests/test_window_audio.c src/main.c src/midi_host.c src/host.c src/autosave.c src/mods.c)
 target_compile_definitions(test_window_audio PRIVATE SDL_MAIN_HANDLED main=audio_test_main
     biing_open=audio_test_open biing_close=audio_test_close biing_frame=audio_test_frame
     biing_interrupt=audio_test_interrupt startup_open=audio_test_startup_open

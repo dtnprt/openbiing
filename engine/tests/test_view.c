@@ -58,24 +58,26 @@ int main(int argc, char **argv) {
     remove(argv[1]);
     Settings a, b;
     settings_load(argv[1], &a);
-    CHECK(a.view == VIEW_SLIGHT && a.clean_sound && a.background && a.autosave && !a.skip_notice && !a.skip_intro && !a.skip_title);
+    CHECK(a.view == VIEW_SLIGHT && a.clean_sound && a.background && a.autosave && a.mods && !a.skip_notice && !a.skip_intro && !a.skip_title);
     menu_apply(MENU_WINDOW, VIEW_FILL, &a);
     menu_apply(MENU_WINDOW, VIEW_COUNT + FILTER_SOFT, &a);
     menu_apply(MENU_OPTIONS, OPTION_SOUND, &a); /* off */
     menu_apply(MENU_OPTIONS, OPTION_BACKGROUND, &a); /* off */
     menu_apply(MENU_OPTIONS, OPTION_AUTOSAVE, &a); /* off */
+    menu_apply(MENU_OPTIONS, OPTION_MODS, &a); /* off */
     menu_apply(MENU_OPTIONS, OPTION_INTRO, &a);
     menu_apply(MENU_OPTIONS, OPTION_TITLE, &a);
     menu_apply(MENU_OPTIONS, OPTION_TITLE, &a); /* off again */
     menu_apply(MENU_FILE, FILE_QUIT, &a);       /* not a setting */
     CHECK(settings_save(argv[1], &a) == 0);
     settings_load(argv[1], &b);
-    CHECK(b.view == VIEW_FILL && b.filter == FILTER_SOFT && !b.clean_sound && !b.background && !b.autosave && !b.skip_notice && b.skip_intro && !b.skip_title);
+    CHECK(b.view == VIEW_FILL && b.filter == FILTER_SOFT && !b.clean_sound && !b.background && !b.autosave && !b.mods && !b.skip_notice && b.skip_intro && !b.skip_title);
 
     CHECK(menu_title(20, 53) == MENU_FILE && menu_title(80, 53) == MENU_OPTIONS);
     CHECK(menu_title(150, 53) == MENU_WINDOW && menu_title(200, 53) == MENU_NONE && menu_title(80, 80) == MENU_NONE);
     CHECK(menu_item(MENU_OPTIONS, 80, 70) == -1 && menu_item(MENU_OPTIONS, 80, 90) == 0);
-    CHECK(menu_item(MENU_OPTIONS, 80, 160) == 2 && menu_item(MENU_OPTIONS, 80, 250) == 5 && menu_item(MENU_OPTIONS, 80, 280) == -1);
+    CHECK(menu_item(MENU_OPTIONS, 80, 160) == 2 && menu_item(MENU_OPTIONS, 80, 250) == 5 && menu_item(MENU_OPTIONS, 80, 280) == OPTION_MODS &&
+          menu_item(MENU_OPTIONS, 80, 310) == -1);
     CHECK(menu_item(MENU_WINDOW, 150, 180) == 3 && menu_item(MENU_WINDOW, 150, 305) == 7 && menu_item(MENU_NONE, 80, 90) == -1);
     return 0;
 }
