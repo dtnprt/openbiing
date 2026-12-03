@@ -45,7 +45,7 @@ linux() {
     in_container docker.io/library/ubuntu:22.04 in-linux.sh
     local d=$WORK/stage/Biing-linux-x86_64
     rm -rf "$d" && mkdir -p "$d/game"
-    cp "$WORK/linux/biing" "$d/biing"
+    cp "$WORK/linux/biing" "$WORK/linux/biing-export" "$d/"
     notes "$d"
     tar -C "$WORK/stage" -czf "$OUT/Biing-$VERSION-linux-x86_64.tar.gz" Biing-linux-x86_64
 }
@@ -59,6 +59,7 @@ windows() {
     local d=$WORK/stage/Biing-windows-x86_64
     rm -rf "$d" && mkdir -p "$d/game"
     cp "$WORK/windows/biing.exe" "$d/Biing.exe"
+    cp "$WORK/windows/biing-export.exe" "$d/"
     cp "$WORK/windows-sdl/SDL3-$SDL_VERSION/x86_64-w64-mingw32/bin/SDL3.dll" "$d/"
     notes "$d"
     rm -f "$OUT/Biing-$VERSION-windows-x86_64.zip"

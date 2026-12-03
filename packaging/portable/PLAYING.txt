@@ -20,6 +20,11 @@ closed or put in the background; the first one of a run keeps the earlier run's 
 
 Saved games are written into game/GAMES. Keep that folder when you replace the program.
 
+Graphics export (Windows, Linux): "biing-export game export", run in a terminal in this folder, writes the game's
+graphics as PNG into the new folder "export": images/ by the game's numbers, sprites/, pictures/, animations/, fonts/
+and manifest.csv (source file, size, screen position, transparent index, palette). They are your game's files: keep
+them to yourself.
+
 Controls
   Mouse            as in the original; F11 toggles full screen (desktop)
   Touch            the finger is the mouse and no pointer is drawn; tap with three fingers for the on-screen keyboard

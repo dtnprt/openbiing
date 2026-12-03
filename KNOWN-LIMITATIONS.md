@@ -45,6 +45,16 @@ The window build also saves by itself (GAMES/AUTOSAVE beside the nine slots, "Op
 like every save it restores the game records and returns to the office, not the former screen. On the Android phone
 it was written when the app was put in the background, and loading the previous one returned to the office.
 
+## Graphics export
+
+`biing-export` (Linux and Windows) writes the numbered images, the start programs' sprites, their two full-screen
+pictures with the animations over them and the fonts as PNG with a manifest. Tutorial videos, texts, sounds and
+music are not exported, and nothing can be loaded back into the game yet. The numbered images are written with the
+game screens' palette; where a screen shows one with other colours, the file does not. A sprite without a palette of
+its own borrows its group's first picture's (the manifest says which) or is grey. Run on the German disk version 1.4
+(every item decoded) and on a synthetic folder in the tests; the pictures were checked by eye only in a sample, the
+Windows program has not been run.
+
 ## What has been verified
 
 Automated checks cover synthetic formats, game rules, input adapters, audio-buffer

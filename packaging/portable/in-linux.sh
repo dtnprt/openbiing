@@ -20,3 +20,4 @@ cmake --build /tmp/biing
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy BIING_MIDI_OUT=none BIING_FIXES=off ctest --test-dir /tmp/biing -j4 --output-on-failure > /src/extracted/portable/linux-tests.log || { grep -B40 -E '\*\*\*(Failed|Exception)' /src/extracted/portable/linux-tests.log; exit 8; }
 tail -8 /src/extracted/portable/linux-tests.log
 mkdir -p $W/linux && strip -o $W/linux/biing /tmp/biing/biing
+strip -o $W/linux/biing-export /tmp/biing/biing-export
