@@ -1,7 +1,7 @@
 /* Gamepad: left stick moves the pointer, the d-pad moves it slowly, A is the left and B the right button,
  * Y opens or closes the on-screen keyboard (for the high-score name), Minus + Plus quits.
  * Touch: the first finger is the mouse; a tap with three fingers opens or closes the keyboard. */
-#include "portable.h"
+#include "host.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -180,7 +180,9 @@ int portable_poll(SDL_Window *win, SDL_Renderer *ren, SDL_Event *ev) {
         ready = 1;
     }
     while (SDL_PollEvent(ev)) {
-        SDL_ConvertEventToRenderCoordinates(ren, ev);
+        /* fingers are converted in take(), from their window-relative positions */
+        if (ev->type < SDL_EVENT_FINGER_DOWN || ev->type > SDL_EVENT_FINGER_CANCELED)
+            SDL_ConvertEventToRenderCoordinates(ren, ev);
         if (!take(win, ren, ev)) return 1;
     }
     Uint64 now = SDL_GetTicks();

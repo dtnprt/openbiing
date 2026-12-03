@@ -1,4 +1,4 @@
-/* One virtual mouse for fingers and gamepads (portable.c). The game samples the pointer and the button at 50 Hz
+/* One virtual mouse for fingers and gamepads (host.c). The game samples the pointer and the button at 50 Hz
  * and expects the pointer to rest on a spot before it is pressed, so a press follows a jump of the pointer only
  * after POINTER_SETTLE_MS, and every press lasts at least POINTER_HOLD_MS. No SDL here: tested by test_pointer. */
 #ifndef BIING_POINTER_H

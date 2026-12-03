@@ -78,7 +78,7 @@
 #include "game.h"
 #include "inspector.h"
 #include "midi_host.h"
-#include "portable.h"
+#include "host.h"
 #include "startup.h"
 
 #define DISPLAY_H 480
@@ -653,7 +653,7 @@ static int run_window(Biing *b, int intro, int inspect) {
     SDL_Texture *tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, SCREEN_W, DISPLAY_H);
     SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_NEAREST);
     SDL_HideCursor();
-    if (!PORTABLE_HANDHELD) SDL_StartTextInput(win); /* handhelds: opened on demand (portable.h) */
+    if (!PORTABLE_HANDHELD) SDL_StartTextInput(win); /* handhelds: opened on demand (host.h) */
     static uint32_t display[SCREEN_W * DISPLAY_H];
     /* MIDI music (SOUND.CFG MCARD ROL or GM): the driver's messages go to the host's synthesizer, or to the output
      * BIING_MIDI_OUT names ("list" prints the outputs, "none" plays none); the window build only (midi_host.h) */
@@ -800,7 +800,7 @@ static int usage(const char *prog) {
 }
 
 int main(int argc, char **argv) {
-    /* started without a game folder (a double click, a phone or the Switch): look for it (portable.h) */
+    /* started without a game folder (a double click, a phone or the Switch): look for it (host.h) */
     static char found[1200];
     static char *args[16];
     if (argc < 2 || !strncmp(argv[1], "--", 2)) {

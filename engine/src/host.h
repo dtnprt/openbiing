@@ -1,7 +1,7 @@
 /* What the window build needs to run as a self-contained application on desktops, phones and the Switch: finding
  * the player's game folder without a command line, and gamepad and touch input as a mouse. */
-#ifndef BIING_PORTABLE_H
-#define BIING_PORTABLE_H
+#ifndef BIING_HOST_H
+#define BIING_HOST_H
 #include <SDL3/SDL.h>
 #include <stddef.h>
 
