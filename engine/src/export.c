@@ -284,7 +284,7 @@ int export_assets(const char *game, const char *out, ExportCount *count) {
     if (folder(&e, "images") || folder(&e, "pictures") || folder(&e, "animations") || folder(&e, "fonts")) return -1;
     char path[1200];
     snprintf(path, sizeof path, "%s/manifest.csv", out);
-    e.manifest = fopen(path, "w");
+    e.manifest = fopen(path, "wb");
     if (!e.manifest) {
         fprintf(stderr, "[FAIL] cannot write %s\n", path);
         return -1;

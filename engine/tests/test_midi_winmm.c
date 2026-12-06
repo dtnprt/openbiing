@@ -19,7 +19,13 @@ static int owned(const void *p, size_t n) {
     uintptr_t begin = (uintptr_t)allocation, at = (uintptr_t)p;
     return allocation && at >= begin && n <= allocation_size && at - begin <= allocation_size - n;
 }
+static void *outer; /* the MidiHost that midi_host_open allocates around the system host; not what this test watches */
 static void *test_calloc(size_t n, size_t size) {
+    if (!outer) {
+        outer = calloc(n, size);
+        CHECK(outer);
+        return outer;
+    }
     CHECK(!allocation);
     allocation = calloc(n, size);
     CHECK(allocation);
@@ -27,6 +33,11 @@ static void *test_calloc(size_t n, size_t size) {
     return allocation;
 }
 static void test_free(void *p) {
+    if (p == outer) {
+        free(p);
+        outer = NULL;
+        return;
+    }
     CHECK(p == allocation && !prepared && !queued);
     free(p);
     allocation = NULL;
@@ -100,7 +111,7 @@ static MMRESULT test_short(HMIDIOUT out, DWORD msg) { CHECK(out); short_message 
 #include "../src/midi_host.c"
 
 static MidiHost *begin(int after) {
-    CHECK(!allocation && !prepared && !queued);
+    CHECK(!allocation && !outer && !prepared && !queued);
     sleeps = prepare_calls = long_calls = unprepare_calls = reset_calls = close_calls = frees = 0;
     fail_prepare = fail_send = fail_unprepare = fail_reset = fail_close = 0;
     complete_after = after;
