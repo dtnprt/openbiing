@@ -37,7 +37,7 @@ javac -Xlint:-options --release 11 -d "$A/classes" -classpath "$JAR:$A/aar/class
 "$BT/d8" --release --min-api 24 --lib "$JAR" --output "$A/dex" "$A/aar/classes.jar" $(find "$A/classes" -name '*.class')
 "$BT/aapt2" link -o "$A/base.apk" -I "$JAR" --manifest "$SRC/AndroidManifest.xml"
 cp "$A/dex/classes.dex" "$A/apk/"
-mkdir -p "$A/apk/assets" && cp LICENSE packaging/portable/PLAYING.txt "$A/apk/assets/" && cp "$DL/SDL-LICENSE.txt" "$A/apk/assets/"
+mkdir -p "$A/apk/assets" && cp LICENSE packaging/portable/PLAYING.txt "$A/apk/assets/" && cp "$DL/SDL-LICENSE.txt" "$A/apk/assets/" && cp engine/third_party/tinysoundfont/LICENSE "$A/apk/assets/TINYSOUNDFONT-LICENSE.txt"
 # native libraries stay uncompressed so that Android maps them straight from the package
 python3 - "$A/base.apk" "$A/apk" <<'PY'
 import os, sys, zipfile

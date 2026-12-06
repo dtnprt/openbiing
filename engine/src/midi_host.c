@@ -1,5 +1,6 @@
 /* MIDI output to the host (midi_host.h). macOS: AudioToolbox DLS synth or CoreMIDI; Windows: winmm. */
 #include "midi_host.h"
+#include "midi_sf2.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -17,11 +18,10 @@ static inline int contains(const char *hay, const char *needle) {
     return n == 0;
 }
 
+typedef struct SysHost SysHost; /* the platform's synthesizer or port; MidiHost (below) adds the SoundFont */
+
 static inline int is_default(const char *name) { return !name || !name[0]; }
 
-void midi_host_message(void *ctx, const uint8_t *msg, int len) {
-    if (ctx) midi_host_send(ctx, msg, len);
-}
 
 #if defined(__APPLE__)
 
@@ -30,7 +30,7 @@ void midi_host_message(void *ctx, const uint8_t *msg, int len) {
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreMIDI/CoreMIDI.h>
 
-struct MidiHost {
+struct SysHost {
     char name[256];
     AudioUnit synth, output; /* the DLS synth into the default output */
     MIDIClientRef client;
@@ -58,8 +58,8 @@ int midi_host_list(void) {
     return (int)n + 1;
 }
 
-static MidiHost *open_dls(void) {
-    MidiHost *h = calloc(1, sizeof *h);
+static SysHost *open_dls(void) {
+    SysHost *h = calloc(1, sizeof *h);
     if (!h) return NULL;
     AudioComponentDescription sd = {kAudioUnitType_MusicDevice, kAudioUnitSubType_DLSSynth,
                                     kAudioUnitManufacturer_Apple, 0, 0};
@@ -84,14 +84,14 @@ fail:
     return NULL;
 }
 
-static MidiHost *open_coremidi(const char *want) {
+static SysHost *open_coremidi(const char *want) {
     ItemCount n = MIDIGetNumberOfDestinations();
     for (ItemCount i = 0; i < n; i++) {
         MIDIEndpointRef e = MIDIGetDestination(i);
         char nm[256];
         endpoint_name(e, nm, sizeof nm);
         if (!contains(nm, want)) continue;
-        MidiHost *h = calloc(1, sizeof *h);
+        SysHost *h = calloc(1, sizeof *h);
         if (!h) return NULL;
         CFStringRef cn = CFStringCreateWithCString(NULL, "Biing!", kCFStringEncodingUTF8);
         CFStringRef pn = CFStringCreateWithCString(NULL, "music", kCFStringEncodingUTF8);
@@ -112,19 +112,19 @@ static MidiHost *open_coremidi(const char *want) {
     return NULL;
 }
 
-MidiHost *midi_host_open(const char *name) {
+static SysHost *sys_open(const char *name) {
     if (name && !strcmp(name, "none")) return NULL;
     if (name && !strcmp(name, "list")) {
         midi_host_list();
         return NULL;
     }
     if (!is_default(name)) return open_coremidi(name);
-    MidiHost *h = open_dls();
+    SysHost *h = open_dls();
     if (!h) fprintf(stderr, "[WARN] MIDI: the built-in synthesizer did not start; no MIDI music\n");
     return h;
 }
 
-void midi_host_send(MidiHost *h, const uint8_t *msg, int len) {
+static void sys_send(SysHost *h, const uint8_t *msg, int len) {
     if (!h || len <= 0) return;
     if (h->dest) {
         Byte buf[512];
@@ -138,7 +138,7 @@ void midi_host_send(MidiHost *h, const uint8_t *msg, int len) {
     else MusicDeviceMIDIEvent(h->synth, msg[0], len > 1 ? msg[1] : 0, len > 2 ? msg[2] : 0, 0);
 }
 
-void midi_host_close(MidiHost *h) {
+static void sys_close(SysHost *h) {
     if (!h) return;
     if (h->output) {
         AudioOutputUnitStop(h->output);
@@ -159,7 +159,7 @@ void midi_host_close(MidiHost *h) {
 #include <windows.h>
 #include <mmsystem.h>
 
-struct MidiHost {
+struct SysHost {
     char name[256];
     HMIDIOUT out;
     MIDIHDR sysex;
@@ -169,7 +169,7 @@ struct MidiHost {
 
 /* WinMM may still own a SysEx buffer when the bounded send wait expires. Keep both the
  * header and bytes with the handle until the driver returns them and unprepare succeeds. */
-static int release_sysex(MidiHost *h) {
+static int release_sysex(SysHost *h) {
     if (!h->sysex_prepared) return 1;
     if (h->sysex_queued && !(h->sysex.dwFlags & MHDR_DONE)) return 0;
     if (midiOutUnprepareHeader(h->out, &h->sysex, (UINT)sizeof h->sysex) != MMSYSERR_NOERROR) return 0;
@@ -187,7 +187,7 @@ int midi_host_list(void) {
     return (int)n + 1;
 }
 
-MidiHost *midi_host_open(const char *name) {
+static SysHost *sys_open(const char *name) {
     if (name && !strcmp(name, "none")) return NULL;
     if (name && !strcmp(name, "list")) {
         midi_host_list();
@@ -212,7 +212,7 @@ MidiHost *midi_host_open(const char *name) {
         }
         id = i;
     }
-    MidiHost *h = calloc(1, sizeof *h);
+    SysHost *h = calloc(1, sizeof *h);
     if (!h) return NULL;
     MMRESULT r = midiOutOpen(&h->out, id, 0, 0, CALLBACK_NULL);
     if (r != MMSYSERR_NOERROR) {
@@ -224,7 +224,7 @@ MidiHost *midi_host_open(const char *name) {
     return h;
 }
 
-void midi_host_send(MidiHost *h, const uint8_t *msg, int len) {
+static void sys_send(SysHost *h, const uint8_t *msg, int len) {
     if (!h || len <= 0) return;
     if (msg[0] != 0xF0) {
         DWORD m = msg[0] | (DWORD)(len > 1 ? msg[1] : 0) << 8 | (DWORD)(len > 2 ? msg[2] : 0) << 16;
@@ -244,7 +244,7 @@ void midi_host_send(MidiHost *h, const uint8_t *msg, int len) {
     release_sysex(h); /* pending or failed cleanup keeps the storage owned; do not reuse it */
 }
 
-void midi_host_close(MidiHost *h) {
+static void sys_close(SysHost *h) {
     if (!h) return;
     midiOutReset(h->out);
     if (!release_sysex(h) || midiOutClose(h->out) != MMSYSERR_NOERROR) {
@@ -258,31 +258,82 @@ void midi_host_close(MidiHost *h) {
 
 #else
 
-struct MidiHost {
+struct SysHost {
     char name[8];
 };
 
 int midi_host_list(void) {
-    printf("(no MIDI output on this system)\n");
+    printf("(no MIDI output of the system)\n");
     return 0;
 }
 
-MidiHost *midi_host_open(const char *name) {
-    if (name && (!strcmp(name, "none") || !strcmp(name, "list"))) {
-        if (!strcmp(name, "list")) midi_host_list();
-        return NULL;
-    }
-    fprintf(stderr, "[WARN] MIDI: the engine has no MIDI output on this system; no MIDI music (BIING_MIDI_LOG writes "
-                    "the stream)\n");
+static SysHost *sys_open(const char *name) {
+    (void)name; /* the SoundFont synthesizer is this system's output (midi_host_open) */
     return NULL;
 }
 
-void midi_host_send(MidiHost *h, const uint8_t *msg, int len) {
+static void sys_send(SysHost *h, const uint8_t *msg, int len) {
     (void)h, (void)msg, (void)len;
 }
 
-void midi_host_close(MidiHost *h) { free(h); }
+static void sys_close(SysHost *h) { free(h); }
 
 #endif
 
-const char *midi_host_name(const MidiHost *h) { return h ? h->name : ""; }
+/* ---- the public output: the system's synthesizer, or a SoundFont (midi_sf2.h) ---- */
+
+struct MidiHost {
+    SysHost *sys;
+    MidiSf2 *sf2;
+};
+
+static const char *g_mods_dir;
+
+void midi_host_set_mods_dir(const char *dir) { g_mods_dir = dir; }
+
+MidiHost *midi_host_open(const char *name) {
+    if (name && !strcmp(name, "none")) return NULL;
+    if (name && !strcmp(name, "list")) {
+        midi_host_list();
+        return NULL;
+    }
+    /* A SoundFont is the output where the system has none, where the player asks for it ("soundfont"), and anywhere
+     * a SoundFont lies in game/mods (or BIING_SOUNDFONT names one) and no other output is named. */
+    int want_sf2 = name && !strcmp(name, "soundfont");
+#if !defined(__APPLE__) && !defined(_WIN32)
+    want_sf2 |= is_default(name);
+#else
+    want_sf2 |= is_default(name) && midi_sf2_available(g_mods_dir);
+#endif
+    MidiHost *h = calloc(1, sizeof *h);
+    if (!h) return NULL;
+    if (want_sf2) h->sf2 = midi_sf2_open(g_mods_dir);
+    else h->sys = sys_open(name);
+    if (!h->sf2 && !h->sys) {
+        free(h);
+        return NULL;
+    }
+    return h;
+}
+
+void midi_host_send(MidiHost *h, const uint8_t *msg, int len) {
+    if (!h) return;
+    if (h->sf2) midi_sf2_send(h->sf2, msg, len);
+    else sys_send(h->sys, msg, len);
+}
+
+void midi_host_message(void *ctx, const uint8_t *msg, int len) {
+    if (ctx) midi_host_send(ctx, msg, len);
+}
+
+void midi_host_close(MidiHost *h) {
+    if (!h) return;
+    if (h->sf2) midi_sf2_close(h->sf2);
+    else sys_close(h->sys);
+    free(h);
+}
+
+const char *midi_host_name(const MidiHost *h) {
+    if (!h) return "";
+    return h->sf2 ? midi_sf2_name(h->sf2) : h->sys ? h->sys->name : "";
+}

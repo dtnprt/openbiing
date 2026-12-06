@@ -1007,6 +1007,7 @@ static int run_window(Biing *b, int intro, int inspect) {
     static MidiAssembler midi_asm;
     MidiHost *midi = NULL;
     const char *midi_out = getenv("BIING_MIDI_OUT");
+    midi_host_set_mods_dir(g_view.mods); /* a SoundFont in game/mods is the player's choice of synthesizer */
     if (midi_out && !strcmp(midi_out, "list")) midi_host_list();
     else if (sound_midi_device(b->sound.mcard) >= 0 && (midi = midi_host_open(midi_out))) {
         midi_asm.fn = midi_host_message;

@@ -3,7 +3,9 @@
  *   - macOS: the built-in DLS synthesizer (AudioToolbox, a MusicDevice AudioUnit into the default output), or a
  *     CoreMIDI destination by name (an external synthesizer, Munt for the MT-32, an IAC bus);
  *   - Windows: the MIDI mapper (normally "Microsoft GS Wavetable Synth"), or a winmm output device by name;
- *   - other systems: nothing (a message says so; BIING_MIDI_LOG still writes the stream).
+ *   - other systems: a SoundFont synthesizer (midi_sf2.h), which any system also uses when a SoundFont lies in
+ *     game/mods or the name is "soundfont"; without a SoundFont a message says so (BIING_MIDI_LOG still writes the
+ *     stream).
  * The production window build and host smoke test link this file with its platform's libraries;
  * the generator itself (midi.c) needs none, and headless game runs never open a device. */
 #ifndef BIING_MIDI_HOST_H
@@ -13,6 +15,8 @@
 
 typedef struct MidiHost MidiHost;
 
+/* The game's mods folder, where a SoundFont is looked for (midi_sf2.h); call before midi_host_open. The text is kept. */
+void midi_host_set_mods_dir(const char *dir);
 /* Opens the output that `name` selects: NULL or "" = the built-in synthesizer; "none" = no output; any other text =
  * the first output whose name contains it (case ignored). Prints the outputs and returns NULL for "list"; returns NULL
  * with a message when nothing can be opened. */

@@ -33,6 +33,7 @@ in_container() { # image script
 notes() { # folder
     cp LICENSE COPYING.txt packaging/portable/PLAYING.txt "$1/"
     cp "$DL/SDL-LICENSE.txt" "$1/SDL-LICENSE.txt"
+    cp engine/third_party/tinysoundfont/LICENSE "$1/TINYSOUNDFONT-LICENSE.txt"
 }
 
 sdl_source() {

@@ -26,8 +26,9 @@ the Android build ran on a Samsung Galaxy A12 (Android 12): start sequence, offi
 the save dialog, driven over USB; the player reported hiss in the sound, which led to "Ton entrauschen". Before that,
 copied game folders without an empty GAMES lost saves silently; the window build now creates it.
 The Switch build only compiles: it has not run on a console or emulator. The macOS script and workflow have not been
-run yet. Sound has not been judged by ear after the changes below, gamepad input has no device test, and MIDI music is not
-available on Linux, Android and Switch (sampled music works). Android and Switch have no game importer: the game
+run yet. Sound has not been judged by ear after the changes below, gamepad input has no device test, and MIDI music on Linux, Android and Switch
+plays through a SoundFont from game/mods (engine/src/midi_sf2.c; none is shipped yet, the MT-32 setting is only approximate
+there, and it has been run only with dummy audio, not listened to; sampled music works). Android and Switch have no game importer: the game
 folder is prepared on a computer and copied over.
 
 ## Window menus and picture
