@@ -31,8 +31,16 @@ the game's 256, transparent pixels stay transparent. At 2, 3 or 4 times the widt
 shown in true colour. Widescreen: a full-width background (640 wide) may be wider still, for example 1780 x 800 for
 the 640 x 400 office at double size; the middle 1280 columns are the game's picture, the rest fills the black borders
 beside it (not in "Original mit Rand" or "Ganzer Bildschirm"). From the source tree, tools/upscale_mods.py
-upscales a whole export with Real-ESRGAN: python3 tools/upscale_mods.py export game/mods "Optionen", "Eigene Bilder (Mods)" switches them off and on; a
-change shows when the screen is drawn anew. Only the numbered images can be replaced so far.
+upscales a whole export with Real-ESRGAN: python3 tools/upscale_mods.py export game/mods
+tools/widescreen_mods.py widens the 22 room backgrounds from your own export with a local Stable Diffusion model
+(see the notes at the top of that file); no pictures or models come with the game. "Optionen", "Eigene Bilder (Mods)"
+switches them off and on; a change shows when the screen is drawn anew. Only the numbered images can be replaced so far.
+
+MIDI music (SOUND.CFG MCARD GM or ROL): where the system has no synthesizer of its own (Linux, Android, Switch) the
+engine plays the music with a SoundFont. Put one at game/mods/soundfont.sf2, or several in game/mods/soundfonts/ (the
+first by name is used), or name a file in BIING_SOUNDFONT; on Windows and macOS a SoundFont in game/mods is used
+instead of the system's synthesizer. A big SoundFont is loaded whole into memory (FluidR3: about 350 MB), so take a
+small General MIDI one on phones. The ROL (MT-32) setting only sounds approximately right with a General MIDI SoundFont.
 
 Controls
   Mouse            as in the original; F11 toggles full screen (desktop)
@@ -40,3 +48,4 @@ Controls
   Gamepad/Joy-Con  left stick moves, d-pad moves slowly, A click, B right click, Y keyboard, Minus+Plus quit
 
 Source code: GPL-3.0, see LICENSE. SDL3: zlib license, see SDL-LICENSE.txt.
+TinySoundFont (MIDI music): MIT license, see TINYSOUNDFONT-LICENSE.txt.
