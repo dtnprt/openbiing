@@ -131,6 +131,29 @@ static const Record *find_hit(const Dulog *d, int x, int y) {
     return NULL;
 }
 
+int dulog_hotspots(const Dulog *d, Rect *out, int max) {
+    const Script *s = script(d);
+    int n = 0;
+    for (int i = 0; s && i < s->count && n < max; i++) {
+        const Record *r = &s->rec[i];
+        if (r->op == OP_CONDITION) {
+            if (!d->flags[r->flag & 0xFF]) i++;
+            continue;
+        }
+        if (r->op != OP_HOTSPOT || r->hover <= 0 || r->hover >= IXY_COUNT) continue;
+        const IxyEntry *e = &d->game->ixy[r->hover];
+        Rect rc = {e->x + r->ax, e->y + r->ay, e->x + r->ax + e->w + r->aw, e->y + r->ay + e->h + r->ah};
+        if (rc.x1 - rc.x0 < 2 || rc.y1 - rc.y0 < 2) continue;
+        if (find_hit(d, (rc.x0 + rc.x1 + 1) / 2, (rc.y0 + rc.y1 + 1) / 2) != r) continue; /* covered */
+        out[n++] = rc;
+    }
+    if (d->help_enabled && n < max) {
+        const IxyEntry *e = &d->game->ixy[HELP_NORMAL];
+        out[n++] = (Rect){e->x, e->y + HELP_DY, e->x + e->w, e->y + HELP_DY + e->h};
+    }
+    return n;
+}
+
 static const Record *find_id(const Dulog *d, unsigned id) {
     const Script *s = script(d);
     for (int i = 0; s && i < s->count; i++)

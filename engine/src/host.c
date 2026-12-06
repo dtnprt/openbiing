@@ -106,6 +106,35 @@ static void place_event(SDL_Event *ev) {
         place(&ev->button.x, &ev->button.y);
 }
 
+/* ---- direction keys: from target to target ---- */
+#define DPAD_FIRST_MS 350 /* a held key repeats after this ... */
+#define DPAD_REPEAT_MS 140 /* ... and then at this interval */
+static PortableTargets targets_fn;
+static void *targets_ctx;
+static int dpad_held[4], dpad_jumped[4]; /* indexed by POINTER_LEFT ... : held, and used for jumping (not for moving) */
+static Uint64 dpad_next[4];
+
+void portable_set_targets(PortableTargets fn, void *ctx) {
+    targets_fn = fn;
+    targets_ctx = ctx;
+}
+
+/* Arrow keys of a keyboard do the same as a pad's direction keys (to try the navigation on a desktop): a press steps to
+ * the next target, and where none lies that way it moves the pointer a little, so that a held key glides on. */
+#define KEY_NUDGE 12.0f
+
+static int try_jump(int dir, Uint64 now) {
+    PointerTarget t[96];
+    float x, y;
+    if (!targets_fn) return 0;
+    int n = targets_fn(targets_ctx, t, 96);
+    if (!pointer_step(t, n, ptr.x, ptr.y, dir, &x, &y)) return 0;
+    by_finger = 0;
+    pointer_jump(&ptr, x, y, now);
+    moved = 1;
+    return 1;
+}
+
 /* Take over what concerns fingers and gamepads; 1 if the event is used up. */
 static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
     Uint64 now = SDL_GetTicks();
@@ -124,6 +153,7 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
     case SDL_EVENT_GAMEPAD_REMOVED:
         if (pad && SDL_GetGamepadID(pad) == ev->gdevice.which) {
             SDL_CloseGamepad(pad), pad = NULL;
+            memset(dpad_held, 0, sizeof dpad_held), memset(dpad_jumped, 0, sizeof dpad_jumped);
             pointer_button(&ptr, 0, 0), pointer_button(&ptr, 1, 0);
         }
         return 1;
@@ -132,6 +162,14 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
         int down = ev->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
         by_finger = 0;
         SDL_GamepadButton b = (SDL_GamepadButton)ev->gbutton.button;
+        int dir = b == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? POINTER_LEFT : b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? POINTER_RIGHT
+                  : b == SDL_GAMEPAD_BUTTON_DPAD_UP ? POINTER_UP : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? POINTER_DOWN : -1;
+        if (dir >= 0) {
+            dpad_held[dir] = down;
+            dpad_jumped[dir] = down ? try_jump(dir, now) : 0;
+            dpad_next[dir] = now + DPAD_FIRST_MS;
+            return 1;
+        }
         /* buttons by their printed letter where the pad has one (the Switch's A is on the right) */
         SDL_GamepadButtonLabel label = pad ? SDL_GetGamepadButtonLabel(pad, b) : SDL_GAMEPAD_BUTTON_LABEL_UNKNOWN;
         if (label == SDL_GAMEPAD_BUTTON_LABEL_A || label == SDL_GAMEPAD_BUTTON_LABEL_CROSS) pointer_button(&ptr, 0, down);
@@ -182,11 +220,31 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
         by_finger = 0;
         return 0;
     case SDL_EVENT_KEY_DOWN:
-        if (ev->key.key == SDLK_F11 && !PORTABLE_HANDHELD) {
+    case SDL_EVENT_KEY_UP: {
+        SDL_Keycode k = ev->key.key;
+        int down = ev->type == SDL_EVENT_KEY_DOWN;
+        int dir = k == SDLK_LEFT ? POINTER_LEFT : k == SDLK_RIGHT ? POINTER_RIGHT : k == SDLK_UP ? POINTER_UP
+                  : k == SDLK_DOWN ? POINTER_DOWN : -1;
+        if (dir >= 0) { /* every press, and every repeat of a held key, is a step */
+            if (down && !try_jump(dir, now)) {
+                by_finger = 0;
+                pointer_move(&ptr, ptr.x + (dir == POINTER_RIGHT) * KEY_NUDGE - (dir == POINTER_LEFT) * KEY_NUDGE,
+                             ptr.y + (dir == POINTER_DOWN) * KEY_NUDGE - (dir == POINTER_UP) * KEY_NUDGE);
+                moved = 1;
+            }
+            return 0; /* the game still gets the key: the high-score name field reads the arrows */
+        }
+        if (k == SDLK_LCTRL || k == SDLK_RCTRL) { /* left Ctrl: left button, right Ctrl: right button */
+            by_finger = 0;
+            pointer_button(&ptr, k == SDLK_RCTRL, down);
+            return 1;
+        }
+        if (!down || k != SDLK_F11 || PORTABLE_HANDHELD) return 0;
+        {
             SDL_SetWindowFullscreen(win, !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN));
             return 1;
         }
-        return 0;
+    }
     default:
         return 0;
     }
@@ -204,10 +262,15 @@ static void steer(Uint64 now) {
         float k = (len - DEAD_ZONE) / (1 - DEAD_ZONE); /* squared: precise near the centre */
         dx = x / len * k * k * STICK_SPEED, dy = y / len * k * k * STICK_SPEED;
     }
-    dx += (float)(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) -
-                  SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) * DPAD_SPEED;
-    dy += (float)(SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_DOWN) -
-                  SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_UP)) * DPAD_SPEED;
+    for (int d = 0; d < 4; d++)
+        if (dpad_held[d] && dpad_jumped[d] && now >= dpad_next[d]) {
+            try_jump(d, now); /* at the end of a row the pointer stays: it does not start to glide */
+            dpad_next[d] = now + DPAD_REPEAT_MS;
+        }
+    dx += (float)((dpad_held[POINTER_RIGHT] && !dpad_jumped[POINTER_RIGHT]) -
+                  (dpad_held[POINTER_LEFT] && !dpad_jumped[POINTER_LEFT])) * DPAD_SPEED;
+    dy += (float)((dpad_held[POINTER_DOWN] && !dpad_jumped[POINTER_DOWN]) -
+                  (dpad_held[POINTER_UP] && !dpad_jumped[POINTER_UP])) * DPAD_SPEED;
     if (dx != 0 || dy != 0) by_finger = 0, pointer_move(&ptr, ptr.x + dx * dt, ptr.y + dy * dt), moved = 1;
 }
 

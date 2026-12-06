@@ -27,6 +27,23 @@ static SDL_Event wait_for(SDL_Window *win, SDL_Renderer *ren, Uint32 type) {
     exit(1);
 }
 
+static int test_targets(void *ctx, PointerTarget *out, int max) {
+    (void)ctx;
+    if (max < 2) return 0;
+    out[0] = (PointerTarget){100, 100, 180, 140}; /* A, centre (140, 120) */
+    out[1] = (PointerTarget){300, 100, 380, 140}; /* B, centre (340, 120) */
+    return 2;
+}
+
+static void key(SDL_Window *win, SDL_Keycode k, bool down) {
+    SDL_Event e;
+    SDL_zero(e);
+    e.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    e.key.windowID = SDL_GetWindowID(win);
+    e.key.key = k, e.key.down = down;
+    CHECK(SDL_PushEvent(&e));
+}
+
 int main(void) {
     SDL_Window *win;
     SDL_Renderer *ren;
@@ -80,6 +97,28 @@ int main(void) {
     CHECK(SDL_PushEvent(&e));
     e = wait_for(win, ren, SDL_EVENT_MOUSE_BUTTON_DOWN);
     CHECK(SDL_fabsf(e.button.x - 320) < 1 && SDL_fabsf(e.button.y - 220) < 1);
+    /* arrow keys (and a pad's direction keys) step from target to target; where none lies ahead they nudge */
+    SDL_zero(e);
+    e.type = SDL_EVENT_MOUSE_MOTION; /* the pointer to a known place: (320, 240) of the picture */
+    e.motion.windowID = SDL_GetWindowID(win);
+    e.motion.x = 640, e.motion.y = 360;
+    CHECK(SDL_PushEvent(&e));
+    (void)wait_for(win, ren, SDL_EVENT_MOUSE_MOTION);
+    portable_set_targets(test_targets, NULL);
+    key(win, SDLK_UP, true);
+    e = wait_for(win, ren, SDL_EVENT_MOUSE_MOTION);
+    CHECK(SDL_fabsf(e.motion.x - 340) < 0.5f && SDL_fabsf(e.motion.y - 120) < 0.5f); /* from the middle: B is nearer */
+    key(win, SDLK_UP, false);
+    key(win, SDLK_LEFT, true);
+    e = wait_for(win, ren, SDL_EVENT_MOUSE_MOTION);
+    CHECK(SDL_fabsf(e.motion.x - 140) < 0.5f && SDL_fabsf(e.motion.y - 120) < 0.5f);
+    key(win, SDLK_LEFT, true);
+    e = wait_for(win, ren, SDL_EVENT_MOUSE_MOTION);
+    CHECK(SDL_fabsf(e.motion.x - 128) < 0.5f && SDL_fabsf(e.motion.y - 120) < 0.5f); /* nothing further left: a nudge */
+    key(win, SDLK_LCTRL, true); /* left Ctrl is the left button */
+    e = wait_for(win, ren, SDL_EVENT_MOUSE_BUTTON_DOWN);
+    CHECK(e.button.button == SDL_BUTTON_LEFT);
+    portable_set_targets(NULL, NULL);
     SDL_Quit();
     return 0;
 }

@@ -19,6 +19,16 @@ typedef struct {
     } button[POINTER_BUTTONS];
 } Pointer;
 
+/* A place the pointer can be sent to with the direction keys (a screen's hotspot), in the 640x480 picture. */
+typedef struct {
+    float x0, y0, x1, y1;
+} PointerTarget;
+enum { POINTER_LEFT, POINTER_RIGHT, POINTER_UP, POINTER_DOWN };
+/* The target a step in direction dir leads to from (x, y): the nearest one whose centre lies ahead, with the sideways
+ * offset counting double, so that a neighbour in the row or column wins over a far diagonal one. The target the point
+ * is in (if any) is the start and is skipped. Returns 1 and sets (*ox, *oy) to its centre, or 0 when nothing lies in
+ * that direction. */
+int pointer_step(const PointerTarget *t, int n, float x, float y, int dir, float *ox, float *oy);
 void pointer_init(Pointer *p);
 void pointer_move(Pointer *p, float x, float y);                  /* relative movement: a stick or a drag */
 void pointer_jump(Pointer *p, float x, float y, uint64_t now_ms); /* absolute: a finger touches the picture */

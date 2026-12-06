@@ -72,4 +72,9 @@ void dulog_frame(Dulog *d);
 /* Hit test of one hotspot record at (x, y): left/top exclusive, right/bottom inclusive. */
 int dulog_hit(const Dulog *d, const Record *r, int x, int y);
 
+/* The hotspots a click can reach on the current screen, honouring op 8 and the search order (one that another hotspot
+ * covers at its middle is left out), plus the "Hilfe!" strip while it is on. Fills out with up to max and returns how
+ * many; a hit is x0 < x <= x1 and y0 < y <= y1 in the frame buffer's 640 x 440 coordinates. */
+int dulog_hotspots(const Dulog *d, Rect *out, int max);
+
 #endif

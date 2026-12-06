@@ -36,6 +36,22 @@ int main(void) {
     CHECK(pointer_poll(&p, 10001 + POINTER_HOLD_MS, &b, &d) && d == 1);
     CHECK(pointer_poll(&p, 10001 + 2 * POINTER_HOLD_MS, &b, &d) && d == 0);
 
+    /* the direction keys: a 3 x 2 grid of buttons and one far button */
+    {
+        PointerTarget g[7];
+        for (int i = 0; i < 6; i++)
+            g[i] = (PointerTarget){100.0f + 150 * (i % 3), 100.0f + 100 * (i / 3), 180.0f + 150 * (i % 3), 140.0f + 100 * (i / 3)};
+        g[6] = (PointerTarget){500, 400, 560, 430};
+        float ox, oy;
+        CHECK(pointer_step(g, 7, 130, 120, POINTER_RIGHT, &ox, &oy) && ox == 290 && oy == 120); /* from the first to the second */
+        CHECK(pointer_step(g, 7, 130, 120, POINTER_DOWN, &ox, &oy) && ox == 140 && oy == 220);   /* below it, not the far one */
+        CHECK(!pointer_step(g, 7, 130, 120, POINTER_LEFT, &ox, &oy));                              /* nothing further left */
+        CHECK(!pointer_step(g, 7, 130, 120, POINTER_UP, &ox, &oy));
+        CHECK(pointer_step(g, 7, 400, 220, POINTER_DOWN, &ox, &oy) && ox == 530 && oy == 415);   /* from the last grid button to the far one */
+        CHECK(pointer_step(g, 7, 20, 20, POINTER_DOWN, &ox, &oy) && oy == 120);                  /* from a free spot: the first one ahead */
+        CHECK(!pointer_step(g, 0, 20, 20, POINTER_DOWN, &ox, &oy));
+    }
+
     pointer_move(&p, -5, 900);
     CHECK(p.x == 0 && p.y == 479);
     pointer_button(&p, 7, 1); /* out of range: ignored */

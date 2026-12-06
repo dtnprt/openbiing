@@ -973,6 +973,18 @@ static void run_start_window(Biing *b, SDL_Window *win, SDL_Renderer *ren, SDL_T
     memset(b->sound.out, 0, sizeof b->sound.out);
 }
 
+/* The pad's direction keys step from hotspot to hotspot of the screen shown (host.h); in display coordinates. Hotspots
+ * as big as a good part of the screen (the whole office, a map) are no useful stops and are left to the free pointer. */
+static int pad_targets(void *ctx, PointerTarget *out, int max) {
+    Rect r[96];
+    int n = dulog_hotspots(&((Biing *)ctx)->ui, r, max < 96 ? max : 96), k = 0;
+    for (int i = 0; i < n; i++) {
+        if ((r[i].x1 - r[i].x0) * (r[i].y1 - r[i].y0) > SCREEN_W * 400 * 6 / 10) continue;
+        out[k++] = (PointerTarget){(float)r[i].x0, (float)(r[i].y0 + BUFFER_Y), (float)r[i].x1, (float)(r[i].y1 + BUFFER_Y)};
+    }
+    return k;
+}
+
 static int run_window(Biing *b, int intro, int inspect) {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         fprintf(stderr, "[FAIL] SDL_Init: %s\n", SDL_GetError());
@@ -1018,6 +1030,7 @@ static int run_window(Biing *b, int intro, int inspect) {
         fprintf(stderr, "[INFO] MIDI music (MCARD %s) on %s\n", b->sound.mcard == 7 ? "GM" : "ROL", midi_host_name(midi));
     }
     view_open(b);
+    portable_set_targets(pad_targets, b);
     if (intro) run_start_window(b, win, ren, tex, audio, display);
     /* past the title picture, as a click on its face */
     if (g_view.set.skip_title && !inspect && b->ui.current == SCREEN_TITLE) hotspot(b, SCREEN_TITLE, 1);
