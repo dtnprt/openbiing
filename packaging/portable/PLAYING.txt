@@ -40,7 +40,8 @@ tools/widescreen_mods.py widens the 22 room backgrounds from your own export wit
 switches them off and on; a change shows when the screen is drawn anew. Only the numbered images can be replaced so far.
 
 MIDI music (SOUND.CFG MCARD GM or ROL): where the system has no synthesizer of its own (Linux, Android, Switch) the
-engine plays the music with a SoundFont. Put one at game/mods/soundfont.sf2, or several in game/mods/soundfonts/ (the
+engine plays the music with a SoundFont. The Linux, Switch and Miyoo Flip packages bring a small one
+(soundfont/default.sf2, TimGM6mb, GPL-2, see soundfont/README.txt); yours takes precedence: put one at game/mods/soundfont.sf2, or several in game/mods/soundfonts/ (the
 first by name is used), or name a file in BIING_SOUNDFONT; on Windows and macOS a SoundFont in game/mods is used
 instead of the system's synthesizer. A big SoundFont is loaded whole into memory (FluidR3: about 350 MB), so take a
 small General MIDI one on phones. The ROL (MT-32) setting only sounds approximately right with a General MIDI SoundFont.
@@ -52,3 +53,4 @@ Controls
 
 Source code: GPL-3.0, see LICENSE. SDL3: zlib license, see SDL-LICENSE.txt.
 TinySoundFont (MIDI music): MIT license, see TINYSOUNDFONT-LICENSE.txt.
+soundfont/default.sf2 (Linux, Switch, Miyoo Flip): TimGM6mb, GPL-2, see the files in soundfont/.

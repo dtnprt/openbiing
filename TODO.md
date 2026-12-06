@@ -16,7 +16,7 @@
 
 - [ ] macOS-Paket bauen (Mac oder GitHub-Workflow; dafür muss `portable.yml` auf `main` liegen).
 - [ ] Switch-Paket auf einem Gerät testen.
-- [x] MIDI-Musik unter Linux, Android und Switch: TinySoundFont mit SoundFont aus `game/mods` (`midi_sf2.c`). Offen: ein freies Standard-Soundfont mitliefern (Lizenz von TimGM6mb prüfen), Hörprobe, MT-32-Modus.
-- [ ] Menüs mit den englischen und deutschen CD-Fassungen prüfen.
+- [x] MIDI-Musik unter Linux, Android und Switch: TinySoundFont mit SoundFont aus `game/mods` (`midi_sf2.c`). TimGM6mb (GPL-2, getrennte Daten, `packaging/soundfont`) liegt den Paketen für Linux, Switch und Miyoo Flip bei, nicht Windows/macOS (dort ersetzte es den Synthesizer des Systems) und nicht Android/Mini. Offen: Hörprobe, MT-32-Modus, ein Soundfont für Android.
+- [ ] Menüs mit den CD-Fassungen prüfen. Englisch (GOG): die vier Menüs erscheinen mit englischen Texten, per `--shot` mit `menu:N` geprüft, nicht per Klick im Fenster. Offen: deutsche CD-Fassung (Datei fehlt).
 
 Exportierte Grafiken und darauf aufbauende Mod-Bilder sind Spieldaten: Sie gehören nicht ins Git (siehe AGENTS.md).

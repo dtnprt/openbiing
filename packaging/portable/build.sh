@@ -36,6 +36,11 @@ notes() { # folder
     cp engine/third_party/tinysoundfont/LICENSE "$1/TINYSOUNDFONT-LICENSE.txt"
 }
 
+soundfont() { # folder of the package; only where the system has no synthesizer. Not Windows/macOS (a bundled one would
+    # replace theirs, midi_host.c), not Android (no soundfont/ next to the program), not the Mini (speed untested)
+    DL=$DL bash packaging/portable/soundfont.sh "$1/soundfont"
+}
+
 sdl_source() {
     fetch SDL3-$SDL_VERSION.tar.gz 60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
     tar -xzf "$DL/SDL3-$SDL_VERSION.tar.gz" -O SDL3-$SDL_VERSION/LICENSE.txt > "$DL/SDL-LICENSE.txt"
@@ -48,6 +53,7 @@ linux() {
     rm -rf "$d" && mkdir -p "$d/game"
     cp "$WORK/linux/biing" "$WORK/linux/biing-export" "$d/"
     notes "$d"
+    soundfont "$d"
     tar -C "$WORK/stage" -czf "$OUT/Biing-$VERSION-linux-x86_64.tar.gz" Biing-linux-x86_64
 }
 
@@ -76,6 +82,7 @@ switch() {
     rm -rf "$d" && mkdir -p "$d/switch/biing/game"
     cp "$WORK/switch/biing.nro" "$d/switch/biing/biing.nro"
     notes "$d/switch/biing"
+    soundfont "$d/switch/biing"
     rm -f "$OUT/Biing-$VERSION-switch.zip"
     (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-switch.zip" switch)
 }
@@ -88,6 +95,7 @@ miyoo() { # Miyoo Flip with Knulli: aarch64 Linux, started from the Ports list
     cp "$WORK/miyoo/biing" "$WORK/miyoo/biing-export" "$d/ports/Biing/"
     cp packaging/portable/miyoo-Biing.sh "$d/ports/Biing.sh"
     notes "$d/ports/Biing"
+    soundfont "$d/ports/Biing"
     rm -f "$OUT/Biing-$VERSION-miyoo-flip-knulli.zip"
     (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-miyoo-flip-knulli.zip" ports)
 }

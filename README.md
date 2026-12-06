@@ -235,8 +235,9 @@ keep credentials outside the repository and serialize use of a shared signing ac
 
 The project's own code is GPL-3.0-only. See [LICENSE](LICENSE) and
 [COPYING.txt](COPYING.txt). Original game content is excluded. Third-party
-libraries and runtimes retain their own licenses (SDL: zlib, TinySoundFont: MIT). No SoundFont is included; the
-TimGM6mb SoundFont (GPL-2) works well and is available separately. This is an independent project.
+libraries and runtimes retain their own licenses (SDL: zlib, TinySoundFont: MIT). The Linux, Switch and Miyoo Flip packages
+include the small TimGM6mb SoundFont (GPL-2, separate data under `packaging/soundfont`); other packages use the system's
+synthesizer or a SoundFont you provide. This is an independent project.
 
 The engine and tools are written from documented formats and measured behavior.
 Original graphics, text, music, scene assets and executable files are supplied by

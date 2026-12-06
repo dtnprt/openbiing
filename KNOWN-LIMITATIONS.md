@@ -35,7 +35,7 @@ PNG) and has not been played through. The Miyoo Flip (Knulli) build has run on a
 
 The Switch build only compiles: it has not run on a console or emulator. The macOS script and workflow have not been
 run yet. Sound has not been judged by ear after the changes below, gamepad input has no device test, and MIDI music on Linux, Android and Switch
-plays through a SoundFont from game/mods (engine/src/midi_sf2.c; none is shipped yet, the MT-32 setting is only approximate
+plays through a SoundFont from game/mods (engine/src/midi_sf2.c; the Linux, Switch and Miyoo Flip packages bring TimGM6mb, found and used in a headless test; the MT-32 setting is only approximate
 there, and it has been run only with dummy audio, not listened to; sampled music works). Android and Switch have no game importer: the game
 folder is prepared on a computer and copied over.
 
@@ -51,7 +51,7 @@ left out, the sound is mixed in 16 bits with interpolation and clipping instead 
 ("Optionen" > "Ton entrauschen" off restores it; not judged by ear); "Hintergrundgeräusche" off silences room
 loops and random ambient sounds. The picture is stretched by up to 15 % and enlarged with smoothing; "Fenster" > "Original mit Rand" and
 "Harte Pixel" restore the plain picture. Headless pictures are unchanged. The menus were tried by touch with the
-German disk version 1.4 on one Android phone, not with the CD editions; "Laden" and "Beenden" under "Datei" have not
+German disk version 1.4 on one Android phone; with the English GOG CD edition only their headless pictures were checked (all four menus, English texts), not the German CD edition; "Laden" and "Beenden" under "Datei" have not
 been confirmed there. After touch input no pointer is drawn.
 
 The window build also saves by itself (GAMES/AUTOSAVE beside the nine slots, "Optionen" > "Autosave jede Minute");
