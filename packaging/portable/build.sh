@@ -95,10 +95,13 @@ miyoo() { # Miyoo Flip with Knulli: aarch64 Linux, started from the Ports list
 miyoomini() { # Miyoo Mini / Mini Plus with Onion: 32-bit ARM on the firmware's SDL2 (engine/compat/sdl2)
     in_container docker.io/library/ubuntu:18.04 in-miyoomini.sh
     local d=$WORK/stage/Biing-miyoo-mini-onion
-    rm -rf "$d" && mkdir -p "$d/Roms/PORTS/Biing/game"
-    cp "$WORK/miyoomini/biing" "$WORK/miyoomini/biing-export" "$d/Roms/PORTS/Biing/"
-    cp packaging/portable/miyoomini-Biing.sh "$d/Roms/PORTS/Biing.sh"
-    notes "$d/Roms/PORTS/Biing"
+    local g=$d/Roms/PORTS/Games/Biing
+    rm -rf "$d" && mkdir -p "$g/game" "$g/lib" "$d/Roms/PORTS/Shortcuts"
+    cp "$WORK/miyoomini/biing" "$WORK/miyoomini/biing-export" "$g/"
+    # Onion puts its patched SDL2 on the library path only for ports that have a lib folder
+    echo "Onion puts its patched SDL2 (.tmp_update/lib/parasyte) on the library path only for ports that have a lib folder; keep it." > "$g/lib/README.txt"
+    cp packaging/portable/miyoomini-Biing.port "$d/Roms/PORTS/Shortcuts/Biing.port"
+    notes "$g"
     rm -f "$OUT/Biing-$VERSION-miyoo-mini-onion.zip"
     (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-miyoo-mini-onion.zip" Roms)
 }
