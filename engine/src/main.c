@@ -976,12 +976,21 @@ static void run_start_window(Biing *b, SDL_Window *win, SDL_Renderer *ren, SDL_T
 /* The pad's direction keys step from hotspot to hotspot of the screen shown (host.h); in display coordinates. Hotspots
  * as big as a good part of the screen (the whole office, a map) are no useful stops and are left to the free pointer. */
 static int pad_targets(void *ctx, PointerTarget *out, int max) {
+    Biing *b = ctx;
+    int k = 0;
+    /* the window build's own menus lie over the desktop's menu bar; an open one takes the keys alone */
+    int menus = !g_intro && b->ui.current == SCREEN_DESKTOP;
+    if (menus && g_view.menu != MENU_NONE) return menu_targets(g_view.menu, out, max);
     Rect r[96];
-    int n = dulog_hotspots(&((Biing *)ctx)->ui, r, max < 96 ? max : 96), k = 0;
+    int n = dulog_hotspots(&b->ui, r, max < 96 ? max : 96);
     for (int i = 0; i < n; i++) {
         if ((r[i].x1 - r[i].x0) * (r[i].y1 - r[i].y0) > SCREEN_W * 400 * 6 / 10) continue;
-        out[k++] = (PointerTarget){(float)r[i].x0, (float)(r[i].y0 + BUFFER_Y), (float)r[i].x1, (float)(r[i].y1 + BUFFER_Y)};
+        PointerTarget t = {(float)r[i].x0, (float)(r[i].y0 + BUFFER_Y), (float)r[i].x1, (float)(r[i].y1 + BUFFER_Y)};
+        /* a hotspot under a menu title is never reached: the press goes to the menu first */
+        if (menus && menu_title((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2) != MENU_NONE) continue;
+        if (k < max) out[k++] = t;
     }
+    if (menus && k < max) k += menu_targets(MENU_NONE, out + k, max - k);
     return k;
 }
 

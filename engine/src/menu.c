@@ -56,6 +56,19 @@ int menu_title(float x, float y) {
     return MENU_NONE;
 }
 
+int menu_targets(int open_menu, PointerTarget *out, int max) {
+    int n = 0;
+    for (int m = 0; m < MENU_COUNT && n < max; m++)
+        out[n++] = (PointerTarget){(float)menus[m].x0, TITLE_Y0, (float)menus[m].x1, TITLE_Y1};
+    if (open_menu < 0 || open_menu >= MENU_COUNT) return n;
+    int ih = item_height(open_menu);
+    for (int i = 0; i < menus[open_menu].items && n < max; i++) {
+        float y0 = (float)(MENU_Y + HEAD_H + i * ih);
+        out[n++] = (PointerTarget){(float)menus[open_menu].x0, y0, (float)(menus[open_menu].x0 + MENU_W), y0 + (float)ih};
+    }
+    return n;
+}
+
 int menu_items(int menu) { return menu >= 0 && menu < MENU_COUNT ? menus[menu].items : 0; }
 
 int menu_item(int menu, float x, float y) {

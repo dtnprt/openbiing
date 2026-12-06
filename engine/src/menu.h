@@ -4,6 +4,7 @@
 #ifndef BIING_MENU_H
 #define BIING_MENU_H
 
+#include "pointer.h"
 #include "text.h"
 #include "view.h"
 
@@ -26,6 +27,9 @@ enum { FILE_LOAD, FILE_SAVE, FILE_AUTO, FILE_PREVIOUS, FILE_QUIT, FILE_ITEMS };
 #define WINDOW_ITEMS (VIEW_COUNT + FILTER_COUNT)
 enum { OPTION_NOTICE, OPTION_INTRO, OPTION_TITLE, OPTION_SOUND, OPTION_BACKGROUND, OPTION_AUTOSAVE, OPTION_MODS, OPTION_ITEMS };
 
+/* The places the pad's direction keys visit (display coordinates): the three titles, and with a menu open its lines
+ * too; returns how many were written. */
+int menu_targets(int open_menu, PointerTarget *out, int max);
 int menu_title(float x, float y); /* the menu whose title is at the point, or MENU_NONE */
 int menu_items(int menu);
 int menu_item(int menu, float x, float y); /* the open menu's line at the point, or -1 */

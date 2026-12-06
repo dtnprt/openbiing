@@ -76,6 +76,19 @@ int main(int argc, char **argv) {
     CHECK(menu_title(20, 53) == MENU_FILE && menu_title(80, 53) == MENU_OPTIONS);
     CHECK(menu_title(150, 53) == MENU_WINDOW && menu_title(200, 53) == MENU_NONE && menu_title(80, 80) == MENU_NONE);
     CHECK(menu_item(MENU_OPTIONS, 80, 70) == -1 && menu_item(MENU_OPTIONS, 80, 90) == 0);
+    { /* the pad's direction keys visit what the pointer can press: every target's middle hits a title or a line */
+        PointerTarget t[32];
+        CHECK(menu_targets(MENU_NONE, t, 32) == MENU_COUNT);
+        for (int m = 0; m < MENU_COUNT; m++)
+            CHECK(menu_title((t[m].x0 + t[m].x1) / 2, (t[m].y0 + t[m].y1) / 2) == m);
+        for (int m = 0; m < MENU_COUNT; m++) {
+            int n = menu_targets(m, t, 32);
+            CHECK(n == MENU_COUNT + menu_items(m));
+            for (int i = 0; i < menu_items(m); i++)
+                CHECK(menu_item(m, (t[MENU_COUNT + i].x0 + t[MENU_COUNT + i].x1) / 2,
+                                (t[MENU_COUNT + i].y0 + t[MENU_COUNT + i].y1) / 2) == i);
+        }
+    }
     CHECK(menu_item(MENU_OPTIONS, 80, 160) == 2 && menu_item(MENU_OPTIONS, 80, 250) == 5 && menu_item(MENU_OPTIONS, 80, 280) == OPTION_MODS &&
           menu_item(MENU_OPTIONS, 80, 310) == -1);
     CHECK(menu_item(MENU_WINDOW, 150, 180) == 3 && menu_item(MENU_WINDOW, 150, 305) == 7 && menu_item(MENU_NONE, 80, 90) == -1);
