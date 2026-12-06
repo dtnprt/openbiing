@@ -28,19 +28,13 @@ pictures, and the tools to make them:
   derived from the game is distributed; `tools/upscale_mods.py` and `tools/widescreen_mods.py` make such pictures
   from your own copy.
 
-## What it looks like
-
-The window build's own parts, drawn over the desktop (pictures made on a plain surface, with no game picture; see the
-`menu:`, `trainer:` and `blank:` steps of `--shot` in `engine/src/main.c`):
-
-![The menus Optionen, Fenster and Hilfe](docs/screenshots/menus.png)
+## The trainer in the game
 
 **Hilfe > Trainer** opens the trainer inside the game: the player's hospital, staff and patients with the values that
 can be changed (the same fields and limits as the browser trainer). The game stands still while it is open. Mouse,
 touch and the direction keys work (up/down choose a line, left/right the button, A or click presses; Escape or the
 right button goes one step back).
 
-![The trainer: the hospital's values](docs/screenshots/trainer-fields.png)
 
 ## Releases
 

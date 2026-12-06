@@ -2,10 +2,8 @@
 
 This file is the shared instruction entry point. Do not add a CLAUDE.md wrapper.
 
-- Keep original game files, extracted media, saves and screenshots of the game out of Git.
+- Keep original game files, extracted media, saves and screenshots out of Git.
   Use ignored `original/` and `extracted/` directories for local inputs and output.
-  The one exception is `docs/screenshots/`: pictures of the window build's own parts (menus, trainer) made with the
-  `blank:` step of `--shot`, on a plain surface with no game picture in them.
 - Implement behavior from format specifications and observations. Do not copy
   disassembly or another Biing project's source, tools or data into this project.
 - Load original graphics, texts, audio and intro scene data from the player's files.
