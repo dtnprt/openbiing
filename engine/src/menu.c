@@ -46,7 +46,7 @@ static int item_height(int menu) { return menu == MENU_WINDOW ? WINDOW_ITEM_H : 
 #define HEAD_H 22
 
 static const struct { int x0, x1, items; } menus[MENU_COUNT] = {
-    {2, 49, FILE_ITEMS}, {50, 121, OPTION_ITEMS}, {122, 185, WINDOW_ITEMS},
+    {2, 49, FILE_ITEMS}, {50, 121, OPTION_ITEMS}, {122, 185, WINDOW_ITEMS}, {186, 226, HELP_ITEMS},
 };
 
 int menu_title(float x, float y) {
@@ -102,6 +102,8 @@ static void box(uint32_t *d, int x, int y, int w, int h, uint32_t c) {
         for (int i = x; i < x + w; i++) d[j * VIEW_DISPLAY_W + i] = c;
 }
 
+void ui_box(uint32_t *d, int x, int y, int w, int h, uint32_t c) { box(d, x, y, w, h, c); }
+
 /* The menus' font (FX position 7) draws a drop shadow in this palette index; in one colour it would thicken every
  * letter into a blur, so it is left out. */
 #define SHADOW 1
@@ -125,11 +127,13 @@ void menu_draw(uint32_t *d, const Font *font, const uint8_t *charmap, int menu, 
         {{"Spielstand", "Laden", "Sichern", "Autosave laden", "Vorigen Autosave laden", "Beenden"},
          {"Beim Start \x81" "berspringen", "Hinweistext", "Vorspann", "Titelbild", "Ton entrauschen", "Hintergrundger\x84usche", "Autosave jede Minute", "Eigene Bilder (Mods)"},
          {"Bildformat und Gl\x84ttung", "Leicht gestreckt", "Unverzerrt", "Ganzer Bildschirm", "Original mit Rand",
-          "Scharf", "Kanten gegl\x84ttet", "Weich", "Harte Pixel"}},
+          "Scharf", "Kanten gegl\x84ttet", "Weich", "Harte Pixel"},
+         {"Hilfe", "Trainer"}},
         {{"Saved game", "Load", "Save", "Load autosave", "Load previous autosave", "Quit game"},
          {"Skip at start", "Notice", "Intro", "Title picture", "Reduce sound noise", "Background sounds", "Autosave every minute", "Own pictures (mods)"},
          {"Size and smoothing", "Slightly stretched", "Undistorted", "Whole screen", "Original with border",
-          "Sharp", "Smoothed edges", "Soft", "Hard pixels"}},
+          "Sharp", "Smoothed edges", "Soft", "Hard pixels"},
+         {"Help", "Trainer"}},
     };
     if (!menu_items(menu)) return;
     const char *const *t = text[english != 0][menu];
@@ -155,4 +159,8 @@ void menu_draw(uint32_t *d, const Font *font, const uint8_t *charmap, int menu, 
         if (grey >> i & 1) ink = 0xFF808080u;
         label(d, font, charmap, t[i + 1], x + 30, y + (ih - 12) / 2, ink);
     }
+}
+
+void ui_label(uint32_t *d, const Font *font, const uint8_t *charmap, const char *s, int x, int y, uint32_t c) {
+    label(d, font, charmap, s, x, y, c);
 }

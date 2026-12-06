@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
     CHECK(b.view == VIEW_FILL && b.filter == FILTER_SOFT && !b.clean_sound && !b.background && !b.autosave && !b.mods && !b.skip_notice && b.skip_intro && !b.skip_title);
 
     CHECK(menu_title(20, 53) == MENU_FILE && menu_title(80, 53) == MENU_OPTIONS);
-    CHECK(menu_title(150, 53) == MENU_WINDOW && menu_title(200, 53) == MENU_NONE && menu_title(80, 80) == MENU_NONE);
+    CHECK(menu_title(150, 53) == MENU_WINDOW && menu_title(200, 53) == MENU_HELP && menu_title(240, 53) == MENU_NONE && menu_title(80, 80) == MENU_NONE);
     CHECK(menu_item(MENU_OPTIONS, 80, 70) == -1 && menu_item(MENU_OPTIONS, 80, 90) == 0);
     { /* the pad's direction keys visit what the pointer can press: every target's middle hits a title or a line */
         PointerTarget t[32];

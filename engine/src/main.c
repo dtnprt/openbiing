@@ -18,6 +18,9 @@
  * biing <BIING!-dir> --shot <out.ppm> [step ...]
  *     runs without a window and writes the 640 x 480 display as PPM, cursor included. Steps:
  *     move:X,Y  click:X,Y (press and release there)  wait:N (N timer interrupts of 20 ms)
+ *     menu:N (draw the window build's menu N over the picture: 0 Datei, 1 Optionen, 2 Fenster, 3 Hilfe; -1 none)
+ *     blank:RRGGBB (a plain surface instead of the game's picture, for pictures of the window build's own parts)
+ *     trainer:open | trainer:back | trainer:move:X,Y | trainer:click:X,Y (the in-game trainer, trainer.h)
  *     cash:N (set the player's cash, e.g. -500 to test the bankruptcy path)
  *     load:<save> (replace the game state by a save game, e.g. one made in the original)
  *     save:<file> (write the game state as a save game at that point, for biing-save info/diff)
@@ -79,6 +82,7 @@
 #include "game.h"
 #include "hires.h"
 #include "inspector.h"
+#include "trainer.h"
 #include "menu.h"
 #include "midi_host.h"
 #include "mods.h"
@@ -154,8 +158,22 @@ static void draw_cursor(Biing *b, uint32_t *display) {
         }
 }
 
+static Trainer g_trainer; /* "Hilfe" > "Trainer" (trainer.h); the game stands still while it is open */
+/* what --shot steps (menu:N, trainer:...) lay over the picture; the window build draws its own (present) */
+static int g_shot_menu = MENU_NONE;
+static int64_t g_shot_blank = -1; /* blank:RRGGBB: a plain surface instead of the game picture (pictures of the window's own menus) */
+
 static void compose(Biing *b, uint32_t *display) {
     compose_scene(b, display);
+    if (g_shot_blank >= 0)
+        for (int i = 0; i < SCREEN_W * DISPLAY_H; i++) display[i] = 0xFF000000u | (uint32_t)g_shot_blank;
+    if (g_shot_menu != MENU_NONE || g_trainer.open) {
+        Settings set;
+        settings_load("", &set);
+        if (g_shot_menu != MENU_NONE)
+            menu_draw(display, &b->fonts[7], b->prog.charmap, g_shot_menu, &set, -1, 0, program_english(&b->prog));
+        trainer_draw(&g_trainer, b, display, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
+    }
     draw_cursor(b, display);
 }
 
@@ -328,6 +346,7 @@ static SDL_Texture *large_picture(Biing *b, SDL_Renderer *ren, const uint32_t *d
     memset(covered, 0, sizeof covered); /* where the menu and the pointer are */
     menu_draw(covered, &b->fonts[7], b->prog.charmap, g_view.menu, &g_view.set, g_view.hover,
               g_view.menu == MENU_FILE ? g_view.grey : 0, program_english(&b->prog));
+    trainer_draw(&g_trainer, b, covered, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
     if (!portable_pointer_hidden()) draw_cursor(b, covered);
     /* composing the large picture is work: only when something changed */
     static uint32_t seen[SCREEN_W * DISPLAY_H], seen_covered[SCREEN_W * DISPLAY_H];
@@ -393,6 +412,7 @@ static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *dis
     if (!g_intro)
         menu_draw(display, &b->fonts[7], b->prog.charmap, g_view.menu, &g_view.set, g_view.hover,
                   g_view.menu == MENU_FILE ? g_view.grey : 0, program_english(&b->prog));
+    if (!g_intro) trainer_draw(&g_trainer, b, display, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
     if (!portable_pointer_hidden()) draw_cursor(b, display);
     SDL_UpdateTexture(tex, NULL, display, SCREEN_W * 4);
     int k = 1;
@@ -426,6 +446,7 @@ static int picture_changed(Biing *b, SDL_Renderer *ren) {
     static uint8_t px[sizeof b->screen.px], pal[768];
     static struct {
         int screen, x, y, held, menu, hover, hidden, w, h;
+        uint64_t trainer;
         unsigned grey;
         Settings set;
     } last, now;
@@ -433,6 +454,7 @@ static int picture_changed(Biing *b, SDL_Renderer *ren) {
     now.screen = b->ui.current, now.x = b->ui.mouse_x, now.y = b->ui.mouse_y, now.held = b->button_held;
     now.menu = g_view.menu, now.hover = g_view.hover, now.hidden = portable_pointer_hidden(), now.grey = g_view.grey;
     now.set = g_view.set;
+    now.trainer = trainer_stamp(&g_trainer);
     SDL_GetCurrentRenderOutputSize(ren, &now.w, &now.h);
     if (!memcmp(&now, &last, sizeof now) && !memcmp(px, b->screen.px, sizeof px) && !memcmp(pal, biing_palette(b), 768))
         return 0;
@@ -469,6 +491,11 @@ static int menu_press(Biing *b, float x, float y) {
     g_view.hover = -1;
     if (g_view.menu == MENU_FILE) g_view.grey = missing_autosaves(b);
     if (item < 0) return 1;
+    if (menu == MENU_HELP) {
+        trainer_open(&g_trainer);
+        g_view.menu = MENU_NONE;
+        return 1;
+    }
     if (menu == MENU_FILE) { /* the desktop's own "Spielstand" window: load, save, quit */
         if (item == FILE_AUTO || item == FILE_PREVIOUS) {
             char path[1200];
@@ -646,6 +673,20 @@ static int run_headless_step(Biing *b, const char *arg, const char **wav) {
             step(b, 1);
             step(b, 0);
         }
+    } else if (sscanf(arg, "menu:%d", &n) == 1) { /* draws a menu of the window build (menu.h), -1 none */
+        g_shot_menu = n >= 0 && n < MENU_COUNT ? n : MENU_NONE;
+    } else if (sscanf(arg, "blank:%x", (unsigned *)&n) == 1) {
+        g_shot_blank = n & 0xFFFFFF;
+    } else if (!strcmp(arg, "trainer:open")) {
+        trainer_open(&g_trainer);
+    } else if (!strcmp(arg, "trainer:back")) {
+        trainer_back(&g_trainer);
+    } else if (sscanf(arg, "trainer:move:%d,%d", &x, &y) == 2) {
+        trainer_hover(&g_trainer, (float)x, (float)y);
+    } else if (sscanf(arg, "trainer:click:%d,%d", &x, &y) == 2) {
+        trainer_hover(&g_trainer, (float)x, (float)y);
+        trainer_press(&g_trainer, b, (float)x, (float)y, 0);
+        trainer_release(&g_trainer);
     } else if (sscanf(arg, "cash:%d", &n) == 1) {
         biing_set_cash(b, n);
     } else if (strncmp(arg, "load:", 5) == 0) {
@@ -980,6 +1021,7 @@ static int pad_targets(void *ctx, PointerTarget *out, int max) {
     int k = 0;
     /* the window build's own menus lie over the desktop's menu bar; an open one takes the keys alone */
     int menus = !g_intro && b->ui.current == SCREEN_DESKTOP;
+    if (g_trainer.open) return trainer_targets(&g_trainer, b, out, max);
     if (menus && g_view.menu != MENU_NONE) return menu_targets(g_view.menu, out, max);
     Rect r[96];
     int n = dulog_hotspots(&b->ui, r, max < 96 ? max : 96);
@@ -1052,7 +1094,7 @@ static int run_window(Biing *b, int intro, int inspect) {
 #endif
     if (inspect && inspector_command(&inspector, b, NULL, stdout)) b->quit = 1;
 
-    int held = 0;
+    int held = 0, trainer_down = 0;
     /* the DOS key queue: the game reads one key per GUI frame (docs/gui.md, "Keyboard"), so an extended key's 0 and
      * its scan code arrive in two successive frames */
     int keys[32], nkeys = 0, drop_text = 0;
@@ -1086,6 +1128,7 @@ static int run_window(Biing *b, int intro, int inspect) {
             if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST) held = 0;
             /* No Escape quit: the original reads keys only in the high-score name field (docs/gui.md,
              * "Keyboard"); the game is left through the desktop's "Spiel abbrechen" or by closing the window. */
+            if (ev.type == SDL_EVENT_KEY_DOWN && g_trainer.open && ev.key.key == SDLK_ESCAPE) trainer_back(&g_trainer);
             if (ev.type == SDL_EVENT_KEY_DOWN) {
                 int code[2], n = dos_key_codes(sdl_dos_key(ev.key.key), (ev.key.mod & SDL_KMOD_CTRL) != 0,
                                                (ev.key.mod & SDL_KMOD_ALT) != 0, (ev.key.mod & SDL_KMOD_SHIFT) != 0, code);
@@ -1116,13 +1159,26 @@ static int run_window(Biing *b, int intro, int inspect) {
                 b->mouse_qx = SDL_clamp((int)(x * 4), 0, 4 * SCREEN_W - 1);
                 b->mouse_qy = SDL_clamp((int)((y - BUFFER_Y) * 4), 0, 4 * SCREEN_H - 1);
                 g_view.hover = menu_item(g_view.menu, x, y);
-                if (ev.type != SDL_EVENT_MOUSE_MOTION && ev.button.button == SDL_BUTTON_LEFT)
+                if (g_trainer.open) { /* the trainer takes every press; the game below gets none */
+                    trainer_hover(&g_trainer, x, y);
+                    held = 0;
+                    if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_LEFT) {
+                        trainer_down = 1;
+                        trainer_press(&g_trainer, b, x, y, SDL_GetTicksNS());
+                    } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_RIGHT) {
+                        trainer_back(&g_trainer);
+                    } else if (ev.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+                        trainer_down = 0;
+                        trainer_release(&g_trainer);
+                    }
+                } else if (ev.type != SDL_EVENT_MOUSE_MOTION && ev.button.button == SDL_BUTTON_LEFT) {
                     held = ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && !menu_press(b, x, y);
+                }
             }
         }
         /* Pausing freezes simulation and UI actions together. Drop held input and queued
          * keys so an edit cannot accidentally trigger a click when play resumes. */
-        if (inspect && inspector.paused) {
+        if ((inspect && inspector.paused) || g_trainer.open) {
             held = 0;
             nkeys = 0;
             b->button_held = b->button_countdown = b->button_repeating = 0;
@@ -1130,7 +1186,8 @@ static int run_window(Biing *b, int intro, int inspect) {
         }
         /* Catch up with the 50 Hz timer, one pass of the main loop after each interrupt. */
         Uint64 now = SDL_GetTicksNS();
-        int paused = inspect && inspector.paused;
+        trainer_hold(&g_trainer, b, trainer_down, now);
+        int paused = (inspect && inspector.paused) || g_trainer.open;
         for (int n = 0; (paused ? inspector.steps > 0 : now >= next) && n < 10 && !b->quit; n++, next += INTERRUPT_NS) {
             biing_interrupt(b, held);
             if (audio && !paused) {

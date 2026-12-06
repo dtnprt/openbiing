@@ -10,6 +10,19 @@ Steuerkreuz und Pfeiltasten statt Maus, MIDI-Musik über TinySoundFont mit einem
 optionaler Ordner mit Ersatzbildern (`game/mods/images`) samt Werkzeugen, sie aus der eigenen Kopie zu erzeugen. Es
 wird nichts aus dem Spiel selbst verteilt.
 
+## So sieht es aus
+
+Die eigenen Teile des Fensters, auf einer einfarbigen Fläche gezeichnet (ohne Spielbild):
+
+![Die Menüs Optionen, Fenster und Hilfe](docs/screenshots/menus.png)
+
+**Hilfe > Trainer** öffnet den Trainer im Spiel: das eigene Krankenhaus, Personal und Patienten mit den Werten, die
+sich ändern lassen (dieselben Felder und Grenzen wie im Trainer im Browser). Das Spiel steht still, solange er offen
+ist. Maus, Berührung und Steuerkreuz funktionieren (hoch/runter wählt die Zeile, links/rechts die Schaltfläche, A oder
+Klick drückt; Escape oder die rechte Taste geht einen Schritt zurück).
+
+![Der Trainer: die Werte des Krankenhauses](docs/screenshots/trainer-fields.png)
+
 ## Releases
 
 Fertige portable Builds stehen auf der [Releases-Seite](../../releases) (Version 0.1.N, automatisch hochgezählt von

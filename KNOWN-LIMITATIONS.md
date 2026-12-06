@@ -25,6 +25,10 @@ Later the same day
 the Android build ran on a Samsung Galaxy A12 (Android 12): start sequence, office, desktop, the window menus and
 the save dialog, driven over USB; the player reported hiss in the sound, which led to "Ton entrauschen". Before that,
 copied game folders without an empty GAMES lost saves silently; the window build now creates it.
+The trainer inside the window build ("Hilfe" > "Trainer") has unit tests and headless pictures, but its mouse, touch
+and direction-key handling in the real window has not been tried by hand on a device. It edits the player's hospital,
+staff and patients only, with the browser trainer's limits.
+
 The Miyoo Mini Plus (OnionOS) build runs on the firmware's own SDL2 through `engine/compat/sdl2`: it has been
 started on a device (picture, sound and direction keys work), but has no pictures from `game/mods` (SDL2 cannot read
 PNG) and has not been played through. The Miyoo Flip (Knulli) build has run on a device only briefly.

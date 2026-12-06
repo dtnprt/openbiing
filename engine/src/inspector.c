@@ -129,6 +129,10 @@ static uint8_t *record(Biing *b, const Group *g, int64_t i) {
     if (i < 0 || (uint64_t)i >= records(b, g) || !b->world.block[g->block]) return NULL;
     return b->world.block[g->block] + (size_t)i * g->stride;
 }
+static const uint8_t *record_const(const Biing *b, const Group *g, size_t i) {
+    if (i >= records(b, g) || !b->world.block[g->block]) return NULL;
+    return b->world.block[g->block] + i * g->stride;
+}
 static int hospital_of(const Group *g, size_t i, const uint8_t *p) {
     if (g->per_hospital) return (int)(i / g->per_hospital);
     return p[3] == 255 ? -1 : p[3];
@@ -293,4 +297,72 @@ int inspector_command(Inspector *in, Biing *b, const char *cmd, FILE *out) {
         fputc(']',out);
     }
     return finish(out);
+}
+
+/* ---- for the in-game trainer ------------------------------------------------------------------------------- */
+int inspector_group_count(void) { return (int)COUNT(groups); }
+size_t inspector_field_count(int group) { return group >= 0 && (size_t)group < COUNT(groups) ? groups[group].nfields : 0; }
+static const Field *field_of(int group, int field) {
+    if (group < 0 || (size_t)group >= COUNT(groups) || field < 0 || (size_t)field >= groups[group].nfields) return NULL;
+    return &groups[group].fields[field];
+}
+const char *inspector_field_name(int group, int field) {
+    const Field *f = field_of(group, field);
+    return f ? f->name : "";
+}
+int inspector_field_range(int group, int field, int64_t *lo, int64_t *hi) {
+    const Field *f = field_of(group, field);
+    if (!f) return 0;
+    if (lo) *lo = f->min;
+    if (hi) *hi = f->max;
+    return f->writable;
+}
+size_t inspector_record_count(const Biing *b, int group) {
+    return group >= 0 && (size_t)group < COUNT(groups) ? records(b, &groups[group]) : 0;
+}
+int inspector_record_hospital(const Biing *b, int group, size_t record) {
+    if (group < 0 || (size_t)group >= COUNT(groups)) return -1;
+    const uint8_t *p = record_const(b, &groups[group], record);
+    return p ? hospital_of(&groups[group], record, p) : -1;
+}
+int inspector_record_used(const Biing *b, int group, size_t record) {
+    if (group < 0 || (size_t)group >= COUNT(groups)) return 0;
+    const uint8_t *p = record_const(b, &groups[group], record);
+    for (unsigned k = 0; p && k < groups[group].stride; k++)
+        if (p[k]) return 1;
+    return 0;
+}
+size_t inspector_record_label(const Biing *b, int group, size_t i, char *out, size_t size) {
+    size_t n = 0;
+    if (!size) return 0;
+    if (group == 0 && i < 17) { /* the hospital's name, as name() reads it */
+        for (unsigned k = 0; k < 29 && n + 1 < size; k++) {
+            int c = program_u8(&b->prog, 0x3BCF, (uint32_t)i * 30 + k);
+            if (!c || c == '$') break;
+            if (c != '_') out[n++] = (char)c;
+        }
+    } else if (group == 1 || group == 2) {
+        size_t len = 0;
+        const uint8_t *s = datadb_pool_entry(&b->people, group == 1 ? DAT_STAFF_NAMES : DAT_PATIENT_NAMES, (int)i, &len);
+        for (size_t k = 0; s && k < len && s[k] && s[k] != '$' && n + 1 < size; k++) out[n++] = (char)s[k];
+    }
+    if (!n) n = (size_t)snprintf(out, size, "%s %zu", group >= 0 && (size_t)group < COUNT(groups) ? groups[group].name : "?", i);
+    if (n >= size) n = size - 1;
+    out[n] = 0;
+    return n;
+}
+int inspector_get(const Biing *b, int group, size_t record, int field, int64_t *v) {
+    const Field *f = field_of(group, field);
+    const uint8_t *p = f ? record_const(b, &groups[group], record) : NULL;
+    if (!p) return -1;
+    *v = value(p, f);
+    return 0;
+}
+int inspector_put(Biing *b, int group, size_t record, int field, int64_t v) {
+    const Field *f = field_of(group, field);
+    uint8_t *p = f && f->writable ? (uint8_t *)record_const(b, &groups[group], record) : NULL;
+    if (!p || v < f->min || v > f->max) return -1;
+    uint32_t bits = (uint32_t)v;
+    for (unsigned k = 0; k < f->width; k++) p[f->offset + k] = (uint8_t)(bits >> (8 * k));
+    return 0;
 }

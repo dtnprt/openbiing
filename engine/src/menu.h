@@ -21,7 +21,9 @@ typedef struct {
 void settings_load(const char *path, Settings *s);
 int settings_save(const char *path, const Settings *s); /* 0 or -1 */
 
-enum { MENU_NONE = -1, MENU_FILE, MENU_OPTIONS, MENU_WINDOW, MENU_COUNT };
+enum { MENU_NONE = -1, MENU_FILE, MENU_OPTIONS, MENU_WINDOW, MENU_HELP, MENU_COUNT };
+/* "Hilfe": the trainer */
+enum { HELP_TRAINER, HELP_ITEMS };
 enum { FILE_LOAD, FILE_SAVE, FILE_AUTO, FILE_PREVIOUS, FILE_QUIT, FILE_ITEMS };
 /* "Fenster": the VIEW_ lines, then the FILTER_ lines */
 #define WINDOW_ITEMS (VIEW_COUNT + FILTER_COUNT)
@@ -35,6 +37,9 @@ int menu_items(int menu);
 int menu_item(int menu, float x, float y); /* the open menu's line at the point, or -1 */
 /* a line of "Optionen" or "Fenster" applied to the settings; "Datei" lines are the caller's */
 void menu_apply(int menu, int item, Settings *s);
+/* the menus' own drawing, for the trainer's window (display coordinates; text in the game's characters) */
+void ui_box(uint32_t *display, int x, int y, int w, int h, uint32_t colour);
+void ui_label(uint32_t *display, const Font *font, const uint8_t *charmap, const char *text, int x, int y, uint32_t colour);
 /* grey: bit i set = line i has nothing to do */
 void menu_draw(uint32_t *display, const Font *font, const uint8_t *charmap, int menu, const Settings *s, int hover,
                unsigned grey, int english);

@@ -13,7 +13,8 @@ tree: that gives a folder containing BIPRO.EXE and DATA. Copy that folder, named
   Miyoo Mini Plus  Roms/PORTS/Games/Biing/game (OnionOS; started from Games > Ports)
 
 Menus: open the game's desktop (Bing-Desktop) and use its menu bar. "Datei" loads, saves and quits; "Optionen"
-skips the notice, intro or title picture at the next start and switches "Ton entrauschen" and the background sounds (both on by default); "Fenster" chooses picture size and smoothing. The
+skips the notice, intro or title picture at the next start and switches "Ton entrauschen" and the background sounds (both on by default); "Fenster" chooses picture size and smoothing. "Hilfe" > "Trainer" opens the trainer: your hospital, staff and patients with the values
+that can be changed (the game stands still meanwhile; Escape or the right button goes one step back). The
 choices are kept in game/BIINGENG.CFG.
 
 Autosave ("Optionen", on by default) writes game/GAMES/AUTOSAVE after every minute of play and when the program is
