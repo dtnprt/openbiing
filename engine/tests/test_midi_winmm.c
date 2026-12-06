@@ -1,5 +1,5 @@
-/* Exercise the production Windows backend with the real SDK types and controlled WinMM
- * calls. No MIDI device is opened. Delayed completion must never target expired storage. */
+/* Exercise the production Windows backend (sys_open, sys_send, sys_close of midi_host.c) with the real SDK types and
+ * controlled WinMM calls. No MIDI device is opened. Delayed completion must never target expired storage. */
 #include <windows.h>
 #include <mmsystem.h>
 #include <stdint.h>
@@ -19,13 +19,7 @@ static int owned(const void *p, size_t n) {
     uintptr_t begin = (uintptr_t)allocation, at = (uintptr_t)p;
     return allocation && at >= begin && n <= allocation_size && at - begin <= allocation_size - n;
 }
-static void *outer; /* the MidiHost that midi_host_open allocates around the system host; not what this test watches */
 static void *test_calloc(size_t n, size_t size) {
-    if (!outer) {
-        outer = calloc(n, size);
-        CHECK(outer);
-        return outer;
-    }
     CHECK(!allocation);
     allocation = calloc(n, size);
     CHECK(allocation);
@@ -33,11 +27,6 @@ static void *test_calloc(size_t n, size_t size) {
     return allocation;
 }
 static void test_free(void *p) {
-    if (p == outer) {
-        free(p);
-        outer = NULL;
-        return;
-    }
     CHECK(p == allocation && !prepared && !queued);
     free(p);
     allocation = NULL;
@@ -110,91 +99,91 @@ static MMRESULT test_short(HMIDIOUT out, DWORD msg) { CHECK(out); short_message 
 #define midiOutShortMsg test_short
 #include "../src/midi_host.c"
 
-static MidiHost *begin(int after) {
-    CHECK(!allocation && !outer && !prepared && !queued);
+static SysHost *begin(int after) {
+    CHECK(!allocation && !prepared && !queued);
     sleeps = prepare_calls = long_calls = unprepare_calls = reset_calls = close_calls = frees = 0;
     fail_prepare = fail_send = fail_unprepare = fail_reset = fail_close = 0;
     complete_after = after;
     short_message = 0;
-    MidiHost *h = midi_host_open(NULL);
+    SysHost *h = sys_open(NULL);
     CHECK(h);
     return h;
 }
 static const uint8_t sysex[] = {0xF0, 0x7D, 1, 2, 0xF7}; /* synthetic noncommercial message */
 
 int main(void) {
-    MidiHost *h = begin(0);
+    SysHost *h = begin(0);
     uint8_t note[] = {0x90, 60, 100}, oversized[257] = {0xF0};
-    midi_host_send(h, note, 3);
+    sys_send(h, note, 3);
     CHECK(short_message == 0x643c90 && !prepare_calls);
-    midi_host_send(h, sysex, 0);
-    midi_host_send(h, oversized, sizeof oversized);
+    sys_send(h, sysex, 0);
+    sys_send(h, oversized, sizeof oversized);
     CHECK(!prepare_calls);
-    midi_host_send(h, sysex, sizeof sysex);
+    sys_send(h, sysex, sizeof sysex);
     CHECK(long_calls == 1 && unprepare_calls == 1 && !prepared && !sleeps);
-    midi_host_close(h);
+    sys_close(h);
     CHECK(frees == 1 && close_calls == 1);
 
     h = begin(3);
-    midi_host_send(h, sysex, sizeof sysex);
+    sys_send(h, sysex, sizeof sysex);
     CHECK(sleeps == 3 && !prepared);
-    midi_host_close(h);
+    sys_close(h);
 
     h = begin(-1);
-    midi_host_send(h, sysex, sizeof sysex);
+    sys_send(h, sysex, sizeof sysex);
     CHECK(sleeps == 200 && queued && prepared);
     /* Check lifetime after send returned, before writing a delayed driver completion. */
     CHECK(owned(queued, sizeof *queued));
     CHECK(owned(queued->lpData, queued->dwBufferLength));
     CHECK(!unprepare_calls && !memcmp(queued->lpData, sysex, sizeof sysex));
     uint8_t replacement[] = {0xF0, 0x7D, 3, 4, 0xF7};
-    midi_host_send(h, replacement, sizeof replacement);
+    sys_send(h, replacement, sizeof replacement);
     CHECK(long_calls == 1 && !memcmp(queued->lpData, sysex, sizeof sysex));
     complete();
     complete_after = 0;
-    midi_host_send(h, replacement, sizeof replacement);
+    sys_send(h, replacement, sizeof replacement);
     CHECK(long_calls == 2 && unprepare_calls == 2 && !prepared);
-    midi_host_close(h);
+    sys_close(h);
 
     h = begin(0);
     fail_prepare = 1;
-    midi_host_send(h, sysex, sizeof sysex);
+    sys_send(h, sysex, sizeof sysex);
     CHECK(!long_calls && !unprepare_calls);
-    midi_host_close(h);
+    sys_close(h);
 
     h = begin(0);
     fail_send = 1;
-    midi_host_send(h, sysex, sizeof sysex);
+    sys_send(h, sysex, sizeof sysex);
     CHECK(long_calls == 1 && unprepare_calls == 1 && !prepared);
-    midi_host_close(h);
+    sys_close(h);
 
     h = begin(-1);
-    midi_host_send(h, sysex, sizeof sysex);
+    sys_send(h, sysex, sizeof sysex);
     fail_reset = 1;
-    midi_host_close(h);
+    sys_close(h);
     CHECK(!frees && !close_calls && owned(queued, sizeof *queued));
     fail_reset = 0;
-    midi_host_close(h);
+    sys_close(h);
     CHECK(frees == 1 && reset_calls == 2 && close_calls == 1);
 
     h = begin(0);
     fail_unprepare = 1;
-    midi_host_send(h, sysex, sizeof sysex);
+    sys_send(h, sysex, sizeof sysex);
     CHECK(prepared && !queued);
-    midi_host_send(h, replacement, sizeof replacement);
+    sys_send(h, replacement, sizeof replacement);
     CHECK(long_calls == 1); /* failed unprepare must not permit storage reuse */
-    midi_host_close(h);
+    sys_close(h);
     CHECK(!frees && !close_calls);
     fail_unprepare = 0;
-    midi_host_close(h);
+    sys_close(h);
     CHECK(frees == 1);
 
     h = begin(0);
     fail_close = 1;
-    midi_host_close(h);
+    sys_close(h);
     CHECK(!frees);
     fail_close = 0;
-    midi_host_close(h);
+    sys_close(h);
     CHECK(frees == 1);
     puts("[PASS] WinMM message lifetime, delayed completion, reuse and failure cleanup");
     return 0;
