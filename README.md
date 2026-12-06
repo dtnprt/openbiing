@@ -1,4 +1,4 @@
-# Biing! engine and trainer
+# openbiing: Biing! engine, portable builds and trainer
 
 [Deutsche Anleitung](README.de.md)
 
@@ -11,7 +11,33 @@ This is an experimental release. It is playable, but it is not a claim of
 complete parity with the original. Read [known differences and support limits](KNOWN-LIMITATIONS.md),
 especially before moving saves between this engine and the original game.
 
-## Download and play
+## Origin
+
+openbiing builds on [tstone-1/biing-engine](https://github.com/tstone-1/biing-engine), which did most of the work:
+the engine, the launcher, the trainer, the format knowledge and the test suite are theirs, and this repository keeps
+their history and license (GPL-3.0-only, Copyright (C) 2026 tstone-1). openbiing adds portable builds for handhelds
+and other systems, selecting with the direction keys, MIDI music with SoundFonts, an optional folder of replacement
+pictures, and the tools to make them:
+
+- Portable windows for Linux, Windows, Android, Nintendo Switch, Miyoo Flip (Knulli) and Miyoo Mini / Mini Plus
+  (OnionOS; this build uses SDL2 through `engine/compat/sdl2`).
+- Pad, direction keys and touch instead of the mouse, including the engine's own menus.
+- MIDI through [TinySoundFont](https://github.com/schellingb/TinySoundFont) with any SoundFont placed in
+  `game/mods` (the platform's own synthesizer is used on macOS and Windows).
+- `game/mods/images/NNNN.png`: pictures that replace the originals, also larger and wider than 640x400. Nothing
+  derived from the game is distributed; `tools/upscale_mods.py` and `tools/widescreen_mods.py` make such pictures
+  from your own copy.
+
+## Releases
+
+Ready-made portable builds are on the [releases page](../../releases) (version 0.1.N, counted up by
+`packaging/portable/release.sh`). They contain no game files: copy your own game folder into the `game` folder of the
+package. See [packaging/portable/PLAYING.txt](packaging/portable/PLAYING.txt). Only some builds have run on a real
+device: [KNOWN-LIMITATIONS.md](KNOWN-LIMITATIONS.md).
+
+## Download and play (original project)
+
+The signed Windows and macOS packages with launcher and trainer come from the original project:
 
 The [0.1.0-rc.1 release candidate](https://github.com/tstone-1/biing-engine/releases/tag/v0.1.0-rc.1)
 includes ready-to-run apps. No Python, compiler or build tools are needed:
@@ -129,10 +155,11 @@ The launcher offers **Skip intro**; the source startup accepts `--no-intro`.
 
 ## Portable builds
 
-`packaging/portable/build.sh linux|windows|android|switch` (and `packaging/portable/macos.sh` on a Mac, or the
+`packaging/portable/build.sh linux|windows|android|switch|miyoo|miyoomini` (and `packaging/portable/macos.sh` on a Mac, or the
 "Portable packages" workflow) make self-contained programs that look for a `game` folder next to themselves and
 accept gamepad and touch input. How to play them: [PLAYING.txt](packaging/portable/PLAYING.txt). No game files are
-packaged. Linux, Windows and Switch build in podman or docker containers, Android with a local SDK and NDK.
+packaged. Linux, Windows, Switch and the Miyoo builds build in podman or docker containers, Android with a local SDK and NDK.
+`packaging/portable/release.sh` builds all of them and publishes a release.
 
 ## Build and test without game files
 
@@ -200,7 +227,8 @@ keep credentials outside the repository and serialize use of a shared signing ac
 
 The project's own code is GPL-3.0-only. See [LICENSE](LICENSE) and
 [COPYING.txt](COPYING.txt). Original game content is excluded. Third-party
-libraries and runtimes retain their own licenses. This is an independent project.
+libraries and runtimes retain their own licenses (SDL: zlib, TinySoundFont: MIT). No SoundFont is included; the
+TimGM6mb SoundFont (GPL-2) works well and is available separately. This is an independent project.
 
 The engine and tools are written from documented formats and measured behavior.
 Original graphics, text, music, scene assets and executable files are supplied by

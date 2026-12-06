@@ -1,4 +1,22 @@
-# Biing! und Trainer: Schnellstart
+# openbiing: Biing!-Engine, portable Builds und Trainer
+
+## Herkunft
+
+openbiing baut auf [tstone-1/biing-engine](https://github.com/tstone-1/biing-engine) auf, die den größten Teil der
+Arbeit geleistet haben: Engine, Starter, Trainer, Formatwissen und Tests stammen von ihnen; dieses Repository behält
+ihre Historie und Lizenz (GPL-3.0-only, Copyright (C) 2026 tstone-1). Hinzugekommen sind portable Builds für Linux,
+Windows, Android, Nintendo Switch, Miyoo Flip (Knulli) und Miyoo Mini / Mini Plus (OnionOS, über SDL2), die Bedienung mit
+Steuerkreuz und Pfeiltasten statt Maus, MIDI-Musik über TinySoundFont mit einem SoundFont aus `game/mods` und ein
+optionaler Ordner mit Ersatzbildern (`game/mods/images`) samt Werkzeugen, sie aus der eigenen Kopie zu erzeugen. Es
+wird nichts aus dem Spiel selbst verteilt.
+
+## Releases
+
+Fertige portable Builds stehen auf der [Releases-Seite](../../releases) (Version 0.1.N, automatisch hochgezählt von
+`packaging/portable/release.sh`). Sie enthalten keine Spieldateien: die eigene Kopie kommt in den Ordner `game` des
+Pakets, siehe [PLAYING.txt](packaging/portable/PLAYING.txt).
+
+# Schnellstart des Originalprojekts
 
 Du brauchst deine eigenen Spieldateien: deutsche Diskversion 1.4 oder deutsche bzw.
 englische GOG-CD-Ausgabe. Dieses experimentelle Projekt enthält keine Originaldateien.
