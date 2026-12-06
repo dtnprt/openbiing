@@ -2,7 +2,7 @@
 # Portable builds of the engine: one self-contained program per platform that looks for the player's game folder
 # next to itself (engine/src/portable.h). No game files go into any package.
 #
-#   packaging/portable/build.sh linux|windows|android|switch|all
+#   packaging/portable/build.sh linux|windows|android|switch|miyoo|all
 #
 # Linux, Windows and Switch build inside containers (podman or docker); Android uses a local SDK and NDK
 # (ANDROID_HOME, ANDROID_NDK_HOME). macOS is built on a Mac: packaging/portable/macos.sh.
@@ -80,6 +80,18 @@ switch() {
     (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-switch.zip" switch)
 }
 
+miyoo() { # Miyoo Flip with Knulli: aarch64 Linux, started from the Ports list
+    sdl_source
+    in_container docker.io/library/ubuntu:22.04 in-miyoo.sh
+    local d=$WORK/stage/Biing-miyoo-flip-knulli
+    rm -rf "$d" && mkdir -p "$d/ports/Biing/game"
+    cp "$WORK/miyoo/biing" "$WORK/miyoo/biing-export" "$d/ports/Biing/"
+    cp packaging/portable/miyoo-Biing.sh "$d/ports/Biing.sh"
+    notes "$d/ports/Biing"
+    rm -f "$OUT/Biing-$VERSION-miyoo-flip-knulli.zip"
+    (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-miyoo-flip-knulli.zip" ports)
+}
+
 android() {
     sdl_source
     fetch SDL3-devel-$SDL_VERSION-android.zip 803fe14168ce74c638b16a1188d845e893cc52f934795af4cd934861907c3907
@@ -87,8 +99,8 @@ android() {
 }
 
 case "${1:-}" in
-    linux|windows|switch|android) "$1" ;;
-    all) linux; windows; android; switch ;;
-    *) echo "usage: $0 linux|windows|android|switch|all" >&2; exit 2 ;;
+    linux|windows|switch|android|miyoo) "$1" ;;
+    all) linux; windows; android; switch; miyoo ;;
+    *) echo "usage: $0 linux|windows|android|switch|miyoo|all" >&2; exit 2 ;;
 esac
 ls -l "$OUT"

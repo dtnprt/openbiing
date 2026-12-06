@@ -110,6 +110,14 @@ static void place_event(SDL_Event *ev) {
 static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
     Uint64 now = SDL_GetTicks();
     switch (ev->type) {
+    case SDL_EVENT_JOYSTICK_ADDED: { /* a log for devices SDL has no gamepad layout for: the game cannot be steered by them */
+        char guid[40];
+        SDL_GUIDToString(SDL_GetJoystickGUIDForID(ev->jdevice.which), guid, sizeof guid);
+        fprintf(stderr, "[INFO] controller \"%s\" (GUID %s): %s\n", SDL_GetJoystickNameForID(ev->jdevice.which), guid,
+                SDL_IsGamepad(ev->jdevice.which) ? "known gamepad layout"
+                : "NO gamepad layout; set SDL_GAMECONTROLLERCONFIG or SDL_GAMECONTROLLERCONFIG_FILE (a gamecontrollerdb.txt)");
+        return 1;
+    }
     case SDL_EVENT_GAMEPAD_ADDED:
         if (!pad) pad = SDL_OpenGamepad(ev->gdevice.which);
         return 1;

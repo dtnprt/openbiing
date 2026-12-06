@@ -7,7 +7,8 @@
 
 #include "view.h"
 
-#if defined(SDL_PLATFORM_ANDROID) || defined(__SWITCH__)
+/* BIING_HANDHELD: a Linux build for handhelds (Miyoo, Knulli): full screen, pad and touch as a mouse */
+#if defined(SDL_PLATFORM_ANDROID) || defined(__SWITCH__) || defined(BIING_HANDHELD)
 #define PORTABLE_HANDHELD 1
 #else
 #define PORTABLE_HANDHELD 0
