@@ -59,9 +59,16 @@ typedef enum { SDL_LOGICAL_PRESENTATION_DISABLED, SDL_LOGICAL_PRESENTATION_LETTE
 
 BIING_COMPAT_FN bool Compat_CreateWindowAndRenderer(const char *title, int w, int h, Uint32 flags, SDL_Window **win,
                                                     SDL_Renderer **ren) {
-    /* SDL3's full screen is the desktop's mode; SDL2's SDL_WINDOW_FULLSCREEN wants a mode of exactly w x h, which a
-     * handheld with one fixed screen does not have */
-    if (flags & SDL_WINDOW_FULLSCREEN) flags = (flags & ~(Uint32)SDL_WINDOW_FULLSCREEN) | SDL_WINDOW_FULLSCREEN_DESKTOP;
+    /* SDL3's full screen is the desktop's mode. On SDL2 a mode of exactly w x h would be asked for (a handheld with one
+     * fixed screen has none), and the Mini's driver reports no size for a desktop full screen: a plain window of the
+     * screen's size does. The screen is the desktop mode where it has one, else 640x480. */
+    if (flags & SDL_WINDOW_FULLSCREEN) {
+        SDL_DisplayMode dm;
+        w = 640, h = 480;
+        if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) w = dm.w, h = dm.h;
+        flags = (flags & ~(Uint32)SDL_WINDOW_FULLSCREEN) | SDL_WINDOW_SHOWN;
+        fprintf(stderr, "[INFO] SDL2 window %dx%d\n", w, h);
+    }
     if (SDL_CreateWindowAndRenderer(w, h, flags, win, ren) != 0) return false;
     SDL_SetWindowTitle(*win, title);
     SDL_RendererInfo ri;
