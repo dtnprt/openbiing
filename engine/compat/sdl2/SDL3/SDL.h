@@ -59,8 +59,20 @@ typedef enum { SDL_LOGICAL_PRESENTATION_DISABLED, SDL_LOGICAL_PRESENTATION_LETTE
 
 BIING_COMPAT_FN bool Compat_CreateWindowAndRenderer(const char *title, int w, int h, Uint32 flags, SDL_Window **win,
                                                     SDL_Renderer **ren) {
+    /* SDL3's full screen is the desktop's mode; SDL2's SDL_WINDOW_FULLSCREEN wants a mode of exactly w x h, which a
+     * handheld with one fixed screen does not have */
+    if (flags & SDL_WINDOW_FULLSCREEN) flags = (flags & ~(Uint32)SDL_WINDOW_FULLSCREEN) | SDL_WINDOW_FULLSCREEN_DESKTOP;
     if (SDL_CreateWindowAndRenderer(w, h, flags, win, ren) != 0) return false;
     SDL_SetWindowTitle(*win, title);
+    SDL_RendererInfo ri;
+    if (SDL_GetRendererInfo(*ren, &ri) == 0) {
+        fprintf(stderr, "[INFO] SDL2 renderer %s, textures:", ri.name);
+        for (Uint32 i = 0; i < ri.num_texture_formats; i++) fprintf(stderr, " %s", SDL_GetPixelFormatName(ri.texture_formats[i]));
+        fprintf(stderr, "\n");
+    }
+    int ow = 0, oh = 0;
+    SDL_GetRendererOutputSize(*ren, &ow, &oh);
+    fprintf(stderr, "[INFO] SDL2 output %dx%d\n", ow, oh);
     return true;
 }
 #undef SDL_CreateWindowAndRenderer
@@ -82,6 +94,17 @@ BIING_COMPAT_FN bool Compat_SetRenderVSync(SDL_Renderer *r, int on) {
 #define SDL_SetRenderVSync Compat_SetRenderVSync
 
 #define SDL_PIXELFORMAT_XRGB8888 SDL_PIXELFORMAT_RGB888
+BIING_COMPAT_FN SDL_Texture *Compat_CreateTexture(SDL_Renderer *r, Uint32 fmt, int access, int w, int h) {
+    SDL_Texture *t = SDL_CreateTexture(r, fmt, access, w, h);
+    if (!t && fmt == SDL_PIXELFORMAT_RGB888) { /* same bytes; alpha is not used: no blending */
+        t = SDL_CreateTexture(r, SDL_PIXELFORMAT_ARGB8888, access, w, h);
+        if (t) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_NONE);
+    }
+    if (!t) fprintf(stderr, "[WARN] SDL2 texture %dx%d: %s\n", w, h, SDL_GetError());
+    return t;
+}
+#undef SDL_CreateTexture
+#define SDL_CreateTexture Compat_CreateTexture
 #define SDL_SCALEMODE_NEAREST 0
 #define SDL_SCALEMODE_LINEAR 1
 BIING_COMPAT_FN bool Compat_SetTextureScaleMode(SDL_Texture *t, int mode) {
@@ -365,6 +388,8 @@ struct Compat_AudioStream;
 typedef void (*Compat_StreamCallback)(void *user, struct Compat_AudioStream *stream, int additional, int total);
 typedef struct Compat_AudioStream {
     SDL_AudioDeviceID dev;
+    SDL_AudioStream *conv; /* from the engine's rate to the device's, when the hardware lacks the engine's */
+    int src_freq, dev_freq;
     Compat_StreamCallback cb;
     void *user;
     Uint8 *out; /* inside a callback: where the next bytes go */
@@ -389,9 +414,18 @@ BIING_COMPAT_FN Compat_AudioStream *Compat_OpenAudioDeviceStream(int dev, const 
     SDL_zero(want);
     want.freq = spec->freq, want.format = spec->format, want.channels = (Uint8)spec->channels, want.samples = 1024;
     s->cb = cb, s->user = user;
+    s->src_freq = s->dev_freq = spec->freq;
+    if (!cb && spec->freq != 22050 && spec->freq != 44100 && spec->freq != 48000 && spec->freq != 32000
+        && spec->freq != 16000 && spec->freq != 11025 && spec->freq != 8000)
+        want.freq = s->dev_freq = 44100; /* a pull callback is the engine's own (44100); a queue is converted below */
     if (cb) want.callback = Compat_AudioPull, want.userdata = s;
     s->dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0); /* allowed changes 0: SDL converts to the hardware's */
     if (!s->dev) return free(s), NULL;
+    s->dev_freq = have.freq;
+    if (!cb && have.freq != spec->freq) {
+        s->conv = SDL_NewAudioStream(spec->format, (Uint8)spec->channels, spec->freq, have.format, have.channels, have.freq);
+        if (!s->conv) return SDL_CloseAudioDevice(s->dev), free(s), NULL;
+    }
     return s;
 }
 #define SDL_OpenAudioDeviceStream Compat_OpenAudioDeviceStream
@@ -404,16 +438,28 @@ BIING_COMPAT_FN bool Compat_PutAudioStreamData(Compat_AudioStream *s, const void
         s->out += n, s->out_left -= n;
         return true;
     }
-    return SDL_QueueAudio(s->dev, buf, (Uint32)len) == 0;
+    if (!s->conv) return SDL_QueueAudio(s->dev, buf, (Uint32)len) == 0;
+    if (SDL_AudioStreamPut(s->conv, buf, len) != 0) return false;
+    Uint8 tmp[4096];
+    for (int n; (n = SDL_AudioStreamGet(s->conv, tmp, sizeof tmp)) > 0;)
+        if (SDL_QueueAudio(s->dev, tmp, (Uint32)n) != 0) return false;
+    return true;
 }
 #define SDL_PutAudioStreamData Compat_PutAudioStreamData
-BIING_COMPAT_FN int Compat_GetAudioStreamQueued(Compat_AudioStream *s) { return (int)SDL_GetQueuedAudioSize(s->dev); }
+BIING_COMPAT_FN int Compat_GetAudioStreamQueued(Compat_AudioStream *s) { /* in the engine's units of time */
+    return (int)((Uint64)SDL_GetQueuedAudioSize(s->dev) * (Uint64)s->src_freq / (Uint64)s->dev_freq);
+}
 #define SDL_GetAudioStreamQueued Compat_GetAudioStreamQueued
-BIING_COMPAT_FN bool Compat_ClearAudioStream(Compat_AudioStream *s) { SDL_ClearQueuedAudio(s->dev); return true; }
+BIING_COMPAT_FN bool Compat_ClearAudioStream(Compat_AudioStream *s) {
+    SDL_ClearQueuedAudio(s->dev);
+    if (s->conv) SDL_AudioStreamClear(s->conv);
+    return true;
+}
 #define SDL_ClearAudioStream Compat_ClearAudioStream
 BIING_COMPAT_FN void Compat_DestroyAudioStream(Compat_AudioStream *s) {
     if (!s) return;
     SDL_CloseAudioDevice(s->dev);
+    if (s->conv) SDL_FreeAudioStream(s->conv);
     free(s);
 }
 #define SDL_DestroyAudioStream Compat_DestroyAudioStream
