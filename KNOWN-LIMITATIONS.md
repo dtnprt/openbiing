@@ -25,6 +25,10 @@ Later the same day
 the Android build ran on a Samsung Galaxy A12 (Android 12): start sequence, office, desktop, the window menus and
 the save dialog, driven over USB; the player reported hiss in the sound, which led to "Ton entrauschen". Before that,
 copied game folders without an empty GAMES lost saves silently; the window build now creates it.
+The Miyoo Mini Plus (OnionOS) build runs on the firmware's own SDL2 through `engine/compat/sdl2`: it has been
+started on a device (picture, sound and direction keys work), but has no pictures from `game/mods` (SDL2 cannot read
+PNG) and has not been played through. The Miyoo Flip (Knulli) build has run on a device only briefly.
+
 The Switch build only compiles: it has not run on a console or emulator. The macOS script and workflow have not been
 run yet. Sound has not been judged by ear after the changes below, gamepad input has no device test, and MIDI music on Linux, Android and Switch
 plays through a SoundFont from game/mods (engine/src/midi_sf2.c; none is shipped yet, the MT-32 setting is only approximate

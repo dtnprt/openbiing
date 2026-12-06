@@ -9,6 +9,8 @@ tree: that gives a folder containing BIPRO.EXE and DATA. Copy that folder, named
   macOS            next to Biing.app
   Android          Android/data/org.biingengine.biing/files/game   (start the app once, then copy by USB or adb)
   Switch           sdmc:/switch/biing/game
+  Miyoo Flip       roms/ports/Biing/game (Knulli)
+  Miyoo Mini Plus  Roms/PORTS/Games/Biing/game (OnionOS; started from Games > Ports)
 
 Menus: open the game's desktop (Bing-Desktop) and use its menu bar. "Datei" loads, saves and quits; "Optionen"
 skips the notice, intro or title picture at the next start and switches "Ton entrauschen" and the background sounds (both on by default); "Fenster" chooses picture size and smoothing. The
