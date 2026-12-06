@@ -34,7 +34,20 @@ if(UNIX AND NOT APPLE)
   target_link_libraries(biingcore PUBLIC m) # the intro programs' sine table
 endif()
 
+option(BIING_SDL2 "Build against SDL2 through compat/sdl2 (handhelds whose firmware has only SDL2)" OFF)
+if(BIING_SDL2)
+  find_package(SDL2 REQUIRED CONFIG)
+  add_library(SDL3::SDL3 INTERFACE IMPORTED)
+  # the engine includes <SDL3/SDL.h>: compat/sdl2/SDL3/SDL.h answers with SDL3's names on SDL2
+  target_include_directories(SDL3::SDL3 INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/compat/sdl2)
+  if(TARGET SDL2::SDL2)
+    target_link_libraries(SDL3::SDL3 INTERFACE SDL2::SDL2)
+  else()
+    target_link_libraries(SDL3::SDL3 INTERFACE ${SDL2_LIBRARIES})
+  endif()
+else()
 find_package(SDL3 3.4 REQUIRED CONFIG) # 3.4: SDL_LoadPNG (mods.c)
+endif()
 include_directories(third_party) # TinySoundFont (midi_sf2.c): third_party/tinysoundfont/tsf.h, MIT
 if(ANDROID)
   add_library(biing SHARED src/main.c src/viewer.c src/midi_host.c src/midi_sf2.c src/host.c src/autosave.c src/mods.c)

@@ -234,9 +234,12 @@ static int take(SDL_Window *win, SDL_Renderer *ren, const SDL_Event *ev) {
             }
             return 0; /* the game still gets the key: the high-score name field reads the arrows */
         }
-        if (k == SDLK_LCTRL || k == SDLK_RCTRL) { /* left Ctrl: left button, right Ctrl: right button */
+        /* left Ctrl: left button, right Ctrl: right button. Handhelds with keyboard-style buttons (Miyoo Mini with
+         * Onion: A = Space, B = left Ctrl, Y = left Alt, Select = right Ctrl) get A as left and Y as right too */
+        int hand = PORTABLE_HANDHELD;
+        if (k == SDLK_LCTRL || k == SDLK_RCTRL || (hand && (k == SDLK_SPACE || k == SDLK_LALT))) {
             by_finger = 0;
-            pointer_button(&ptr, k == SDLK_RCTRL, down);
+            pointer_button(&ptr, k == SDLK_RCTRL || k == SDLK_LALT, down);
             return 1;
         }
         if (!down || k != SDLK_F11 || PORTABLE_HANDHELD) return 0;

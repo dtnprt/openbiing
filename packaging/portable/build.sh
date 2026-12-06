@@ -2,7 +2,7 @@
 # Portable builds of the engine: one self-contained program per platform that looks for the player's game folder
 # next to itself (engine/src/portable.h). No game files go into any package.
 #
-#   packaging/portable/build.sh linux|windows|android|switch|miyoo|all
+#   packaging/portable/build.sh linux|windows|android|switch|miyoo|miyoomini|all
 #
 # Linux, Windows and Switch build inside containers (podman or docker); Android uses a local SDK and NDK
 # (ANDROID_HOME, ANDROID_NDK_HOME). macOS is built on a Mac: packaging/portable/macos.sh.
@@ -92,6 +92,17 @@ miyoo() { # Miyoo Flip with Knulli: aarch64 Linux, started from the Ports list
     (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-miyoo-flip-knulli.zip" ports)
 }
 
+miyoomini() { # Miyoo Mini / Mini Plus with Onion: 32-bit ARM on the firmware's SDL2 (engine/compat/sdl2)
+    in_container docker.io/library/ubuntu:18.04 in-miyoomini.sh
+    local d=$WORK/stage/Biing-miyoo-mini-onion
+    rm -rf "$d" && mkdir -p "$d/Roms/PORTS/Biing/game"
+    cp "$WORK/miyoomini/biing" "$WORK/miyoomini/biing-export" "$d/Roms/PORTS/Biing/"
+    cp packaging/portable/miyoomini-Biing.sh "$d/Roms/PORTS/Biing.sh"
+    notes "$d/Roms/PORTS/Biing"
+    rm -f "$OUT/Biing-$VERSION-miyoo-mini-onion.zip"
+    (cd "$d" && python3 -m zipfile -c "$OUT/Biing-$VERSION-miyoo-mini-onion.zip" Roms)
+}
+
 android() {
     sdl_source
     fetch SDL3-devel-$SDL_VERSION-android.zip 803fe14168ce74c638b16a1188d845e893cc52f934795af4cd934861907c3907
@@ -99,8 +110,8 @@ android() {
 }
 
 case "${1:-}" in
-    linux|windows|switch|android|miyoo) "$1" ;;
-    all) linux; windows; android; switch; miyoo ;;
-    *) echo "usage: $0 linux|windows|android|switch|miyoo|all" >&2; exit 2 ;;
+    linux|windows|switch|android|miyoo|miyoomini) "$1" ;;
+    all) linux; windows; android; switch; miyoo; miyoomini ;;
+    *) echo "usage: $0 linux|windows|android|switch|miyoo|miyoomini|all" >&2; exit 2 ;;
 esac
 ls -l "$OUT"
