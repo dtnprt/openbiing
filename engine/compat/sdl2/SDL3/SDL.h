@@ -69,8 +69,20 @@ BIING_COMPAT_FN bool Compat_CreateWindowAndRenderer(const char *title, int w, in
         flags = (flags & ~(Uint32)SDL_WINDOW_FULLSCREEN) | SDL_WINDOW_SHOWN;
         fprintf(stderr, "[INFO] SDL2 window %dx%d\n", w, h);
     }
-    if (SDL_CreateWindowAndRenderer(w, h, flags, win, ren) != 0) return false;
-    SDL_SetWindowTitle(*win, title);
+    *win = SDL_CreateWindow(title, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, w, h, flags);
+    if (!*win) return false;
+    /* the handheld's SDL2 has a render driver of its own: use it when it is listed */
+    int pick = -1;
+    fprintf(stderr, "[INFO] SDL2 render drivers:");
+    for (int i = 0; i < SDL_GetNumRenderDrivers(); i++) {
+        SDL_RendererInfo di;
+        if (SDL_GetRenderDriverInfo(i, &di) != 0) continue;
+        fprintf(stderr, " %s", di.name);
+        if (pick < 0 && SDL_strcasecmp(di.name, "mmiyoo") == 0) pick = i;
+    }
+    fprintf(stderr, " (using %d)\n", pick);
+    *ren = SDL_CreateRenderer(*win, pick, 0);
+    if (!*ren) return SDL_DestroyWindow(*win), false;
     SDL_RendererInfo ri;
     if (SDL_GetRendererInfo(*ren, &ri) == 0) {
         fprintf(stderr, "[INFO] SDL2 renderer %s, textures:", ri.name);
