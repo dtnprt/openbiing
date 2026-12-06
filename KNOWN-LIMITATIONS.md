@@ -51,7 +51,7 @@ left out, the sound is mixed in 16 bits with interpolation and clipping instead 
 ("Optionen" > "Ton entrauschen" off restores it; not judged by ear); "Hintergrundgeräusche" off silences room
 loops and random ambient sounds. The picture is stretched by up to 15 % and enlarged with smoothing; "Fenster" > "Original mit Rand" and
 "Harte Pixel" restore the plain picture. Headless pictures are unchanged. The menus were tried by touch with the
-German disk version 1.4 on one Android phone; with the English GOG CD edition only their headless pictures were checked (all four menus, English texts), not the German CD edition; "Laden" and "Beenden" under "Datei" have not
+German disk version 1.4 on one Android phone; with the English and German GOG CD editions only their headless pictures were checked (all four menus, texts in the edition's language); "Laden" and "Beenden" under "Datei" have not
 been confirmed there. After touch input no pointer is drawn.
 
 The window build also saves by itself (GAMES/AUTOSAVE beside the nine slots, "Optionen" > "Autosave jede Minute");
