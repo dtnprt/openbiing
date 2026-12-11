@@ -22,6 +22,7 @@
  *     blank:RRGGBB (a plain surface instead of the game's picture, for pictures of the window build's own parts)
  *     trainer:open | trainer:back | trainer:move:X,Y | trainer:click:X,Y (the in-game trainer, trainer.h)
  *     cash:N (set the player's cash, e.g. -500 to test the bankruptcy path)
+ *     room:N (jump into room N of the debug window's list, debug.h) | debug:open | debug:page:N (its picture)
  *     load:<save> (replace the game state by a save game, e.g. one made in the original)
  *     save:<file> (write the game state as a save game at that point, for biing-save info/diff)
  *     shot:<file> (write the display at that point, as the final picture is written)
@@ -51,6 +52,10 @@
  *     the left button for one tick, and hold:N holds the left button for N ticks.
  *     e.g. --shot o.ppm intro:pre tick:600 shows the disclaimer after 10 s; intro:relo tick:400 the 3D flight.
  *
+ * The window build's debug window (debug.h) opens with F12; F10 writes the window's picture to game/screenshots.
+ * BIING_DEBUG_ROOM=N starts in room N of its list, BIING_DEBUG_SHOT=MS takes a screenshot after MS ms and ends;
+ * BIING_DEBUG_WINDOW=WxH opens the window at that size; BIING_DEBUG_MOUSE=X,Y puts the pointer there after the jump; BIING_DRAW_LOG=<file> writes every image drawn ("screen image x y w h"), window or --shot.
+ *
  * MIDI music (SOUND.CFG MCARD GM or ROL; docs/music.md, "MIDI output (SND-9)"): the window build plays it on the
  * system's synthesizer, or on the output BIING_MIDI_OUT names (part of its name; "list" prints them, "none" plays
  * none). BIING_MIDI_LOG=<prefix> writes every program run's MIDI stream (window or --shot) as a stream file for
@@ -66,6 +71,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -77,6 +83,7 @@
 
 #include "autosave.h"
 #include "control.h"
+#include "debug.h"
 #include "desktop.h"
 #include "fixes.h"
 #include "game.h"
@@ -159,6 +166,8 @@ static void draw_cursor(Biing *b, uint32_t *display) {
 }
 
 static Trainer g_trainer; /* "Hilfe" > "Trainer" (trainer.h); the game stands still while it is open */
+static Debug g_debug;     /* F12 (debug.h); the game stands still while it is open */
+static int g_screenshot;  /* F10: the next presented picture goes into game/screenshots */
 /* what --shot steps (menu:N, trainer:...) lay over the picture; the window build draws its own (present) */
 static int g_shot_menu = MENU_NONE;
 static int64_t g_shot_blank = -1; /* blank:RRGGBB: a plain surface instead of the game picture (pictures of the window's own menus) */
@@ -167,6 +176,7 @@ static void compose(Biing *b, uint32_t *display) {
     compose_scene(b, display);
     if (g_shot_blank >= 0)
         for (int i = 0; i < SCREEN_W * DISPLAY_H; i++) display[i] = 0xFF000000u | (uint32_t)g_shot_blank;
+    debug_draw(&g_debug, b, display, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
     if (g_shot_menu != MENU_NONE || g_trainer.open) {
         Settings set;
         settings_load("", &set);
@@ -188,7 +198,10 @@ static struct {
     Autosave autosave;
     unsigned grey; /* lines of "Datei" without their file */
     char path[1200], mods[1200];
-    int mods_shown; /* the setting the cached images were read with */
+    int mods_shown;        /* the setting the cached images were read with */
+    char mod_shown[64];    /* and the mod they came from (Settings.mod) */
+    ModPack *pack;         /* that mod's file; NULL for the folder */
+    int mod_usable;        /* the chosen mod could be opened */
     HiLayer hi;     /* larger replacement pictures (hires.h) */
     SDL_Texture *large, *wide;
     int large_k;
@@ -198,12 +211,23 @@ static struct {
 } g_view;
 
 static void replace_image(void *ctx, Image *img) {
-    if (g_view.set.mods) mods_apply(&((Biing *)ctx)->assets, g_view.mods, img);
+    if (g_view.set.mods && g_view.mod_usable) mods_apply(&((Biing *)ctx)->assets, g_view.mods, g_view.pack, img);
     if (img->hi) g_view.loaded = 1;
 }
 
+/* BIING_DRAW_LOG=<file>: every image drawn, with the screen and its buffer position, one line each ("screen image x
+ * y w h"), for finding which pictures a room draws over its background (mods). */
+static FILE *g_draw_log;
+
+static void log_drawn(const Biing *b, const Image *img, int x, int y) {
+    if (g_draw_log) fprintf(g_draw_log, "%d %d %d %d %d %d\n", b->ui.current, img->index, x, y, img->w, img->h);
+}
+
+static void only_log_drawn(void *ctx, const Image *img, int x, int y) { log_drawn(ctx, img, x, y); }
+
 static void note_drawn(void *ctx, const Image *img, int x, int y) {
     Biing *b = ctx;
+    log_drawn(b, img, x, y);
     if (img->hi_dropped) {
         dulog_reload_image(&b->ui, img->index); /* in place: img stays */
         g_view.wide_of = NULL;
@@ -216,11 +240,57 @@ static void note_drawn(void *ctx, const Image *img, int x, int y) {
     hires_note(&g_view.hi, img, x, y);
 }
 
+static int by_name(const void *a, const void *b) { return strcmp(a, b); }
+
+/* The mods to choose from, in the order the menu goes through them: the folder game/mods/images if it exists, then
+ * the *.biingmod files by name. Writes up to max names and returns their count. */
+static int mod_list(char names[][64], int max) {
+    char path[1300];
+    int n = 0;
+    snprintf(path, sizeof path, "%s/%s", g_view.mods, MODS_FOLDER);
+    if (SDL_GetPathInfo(path, NULL) && n < max) snprintf(names[n++], 64, "%s", MODS_FOLDER);
+    int count = 0, first = n;
+    char **files = SDL_GlobDirectory(g_view.mods, "*" MODPACK_EXT, SDL_GLOB_CASEINSENSITIVE, &count);
+    for (int i = 0; files && i < count && n < max; i++)
+        if (strlen(files[i]) < 64) snprintf(names[n++], 64, "%s", files[i]);
+    qsort(names + first, (size_t)(n - first), sizeof names[0], by_name);
+    SDL_free(files);
+    return n;
+}
+
 static void mod_choice(Biing *b) {
-    if (g_view.mods_shown == g_view.set.mods) return;
+    if (!g_view.set.mod[0]) { /* none chosen yet: the first there is */
+        static char names[64][64];
+        if (mod_list(names, 64)) memcpy(g_view.set.mod, names[0], sizeof g_view.set.mod);
+    }
+    if (g_view.mods_shown == g_view.set.mods && !strcmp(g_view.mod_shown, g_view.set.mod)) return;
+    if (strcmp(g_view.mod_shown, g_view.set.mod) || !g_view.set.mods) { /* another mod, or none: the file is let go */
+        modpack_close(g_view.pack);
+        g_view.pack = NULL;
+        g_view.mod_usable = !strcmp(g_view.set.mod, MODS_FOLDER);
+    }
+    if (g_view.set.mods && !g_view.pack && strcmp(g_view.set.mod, MODS_FOLDER) && g_view.set.mod[0]) {
+        char path[1300];
+        snprintf(path, sizeof path, "%s/%s", g_view.mods, g_view.set.mod);
+        g_view.pack = modpack_open(path);
+        g_view.mod_usable = g_view.pack != NULL;
+    }
     g_view.mods_shown = g_view.set.mods;
+    snprintf(g_view.mod_shown, sizeof g_view.mod_shown, "%s", g_view.set.mod);
     dulog_reload(&b->ui);
     g_view.wide_of = NULL; /* new pixels, perhaps at an old address */
+    debug_redraw_room(b);  /* the frame buffer still holds the old mod's pixels */
+}
+
+/* "Mod wählen": the next mod in mod_list's order, and mods on */
+static void mod_next(void) {
+    static char names[64][64];
+    int n = mod_list(names, 64);
+    if (!n) return;
+    int at = 0;
+    while (at < n && strcmp(names[at], g_view.set.mod)) at++;
+    memcpy(g_view.set.mod, names[at < n ? (at + 1) % n : 0], sizeof g_view.set.mod); /* both 64, terminated */
+    g_view.set.mods = 1;
 }
 
 static void sound_choices(Biing *b) {
@@ -256,6 +326,7 @@ static void view_open(Biing *b) {
     b->ui.drawn_hook = note_drawn;
     b->ui.drawn_ctx = b;
     g_view.mods_shown = -1;
+    g_view.mod_shown[0] = 0;
     mod_choice(b); /* also rereads what is cached already */
     /* a copied game folder may lack the empty GAMES, and then every save fails without a word */
     char games[1200];
@@ -284,6 +355,8 @@ static void view_close(void) {
     SDL_DestroyTexture(g_view.wide);
     g_view.big = g_view.step = g_view.large = g_view.wide = NULL;
     g_view.wide_of = NULL;
+    modpack_close(g_view.pack);
+    g_view.pack = NULL;
 }
 
 /* The shown rows of the picture into dst (NULL: all rows to the logical presentation) with the chosen smoothing;
@@ -347,6 +420,7 @@ static SDL_Texture *large_picture(Biing *b, SDL_Renderer *ren, const uint32_t *d
     menu_draw(covered, &b->fonts[7], b->prog.charmap, g_view.menu, &g_view.set, g_view.hover,
               g_view.menu == MENU_FILE ? g_view.grey : 0, program_english(&b->prog));
     trainer_draw(&g_trainer, b, covered, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
+    debug_draw(&g_debug, b, covered, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
     if (!portable_pointer_hidden()) draw_cursor(b, covered);
     /* composing the large picture is work: only when something changed */
     static uint32_t seen[SCREEN_W * DISPLAY_H], seen_covered[SCREEN_W * DISPLAY_H];
@@ -403,6 +477,32 @@ static void borders(SDL_Renderer *ren, const SDL_FRect *dst, float src_y, float 
     SDL_RenderTexture(ren, g_view.wide, &right, &to_right);
 }
 
+/* F10: the window's picture as it is shown (larger pictures, borders and menus included) as a PNG in
+ * game/screenshots, named by the time; the debug window's last line says where it went. */
+static void save_screenshot(Biing *b, SDL_Renderer *ren) {
+    g_screenshot = 0;
+    char dir[1200], path[1300];
+    game_path(&b->assets, "screenshots", dir, sizeof dir);
+    time_t secs = time(NULL);
+    struct tm *t = localtime(&secs);
+    snprintf(path, sizeof path, "%s/biing-%04d%02d%02d-%02d%02d%02d-%03d.png", dir, t ? t->tm_year + 1900 : 0,
+             t ? t->tm_mon + 1 : 0, t ? t->tm_mday : 0, t ? t->tm_hour : 0, t ? t->tm_min : 0, t ? t->tm_sec : 0,
+             (int)(SDL_GetTicks() % 1000));
+#ifdef BIING_COMPAT_SDL3_H /* SDL2 (the Miyoo Mini build) has no PNG writer: no screenshots there */
+    SDL_Surface *s = NULL;
+    SDL_SetError("no screenshots in the SDL2 build");
+#else
+    SDL_Surface *s = SDL_CreateDirectory(dir) ? SDL_RenderReadPixels(ren, NULL) : NULL;
+#endif
+    int ok = s && SDL_SavePNG(s, path);
+    (void)ren;
+    SDL_DestroySurface(s);
+    const char *name = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
+    if (ok) fprintf(stderr, "[OK] screenshot %s\n", path);
+    else fprintf(stderr, "[ERROR] screenshot %s: %s\n", path, SDL_GetError());
+    snprintf(g_debug.note, sizeof g_debug.note, "%s screenshots/%.60s", ok ? "Bild:" : "Fehler:", name);
+}
+
 static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *display) {
     int top, rows, w, h;
     sound_choices(b);
@@ -413,6 +513,7 @@ static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *dis
         menu_draw(display, &b->fonts[7], b->prog.charmap, g_view.menu, &g_view.set, g_view.hover,
                   g_view.menu == MENU_FILE ? g_view.grey : 0, program_english(&b->prog));
     if (!g_intro) trainer_draw(&g_trainer, b, display, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
+    if (!g_intro) debug_draw(&g_debug, b, display, &b->fonts[7], b->prog.charmap, program_english(&b->prog));
     if (!portable_pointer_hidden()) draw_cursor(b, display);
     SDL_UpdateTexture(tex, NULL, display, SCREEN_W * 4);
     int k = 1;
@@ -431,12 +532,15 @@ static void present(Biing *b, SDL_Renderer *ren, SDL_Texture *tex, uint32_t *dis
         if (SDL_GetCurrentRenderOutputSize(ren, &w, &h)) s = SDL_min((float)w / SCREEN_W, (float)h / DISPLAY_H);
         show(ren, tex, display, large, k, 0, DISPLAY_H, NULL, s, s);
     } else {
-        ViewLayout l = view_layout(g_view.set.view, w, h, top, rows);
+        /* a wider background fills the free space with its own sides: "slight" stretches nothing then */
+        int mode = g_view.set.view == VIEW_SLIGHT && large && hires_wide(&g_view.hi) ? VIEW_FIT : g_view.set.view;
+        ViewLayout l = view_layout(mode, w, h, top, rows);
         SDL_FRect dst = {l.x, l.y, l.w, l.h};
         portable_set_view(&l);
         show(ren, tex, display, large, k, (int)l.src_y, (int)l.src_h, &dst, l.w / SCREEN_W, l.h / l.src_h);
         if (large) borders(ren, &dst, (float)(int)l.src_y, (float)(int)l.src_h);
     }
+    if (g_screenshot) save_screenshot(b, ren);
     SDL_RenderPresent(ren);
 }
 
@@ -454,7 +558,7 @@ static int picture_changed(Biing *b, SDL_Renderer *ren) {
     now.screen = b->ui.current, now.x = b->ui.mouse_x, now.y = b->ui.mouse_y, now.held = b->button_held;
     now.menu = g_view.menu, now.hover = g_view.hover, now.hidden = portable_pointer_hidden(), now.grey = g_view.grey;
     now.set = g_view.set;
-    now.trainer = trainer_stamp(&g_trainer);
+    now.trainer = trainer_stamp(&g_trainer) ^ debug_stamp(&g_debug) ^ (uint64_t)g_screenshot;
     SDL_GetCurrentRenderOutputSize(ren, &now.w, &now.h);
     if (!memcmp(&now, &last, sizeof now) && !memcmp(px, b->screen.px, sizeof px) && !memcmp(pal, biing_palette(b), 768))
         return 0;
@@ -509,6 +613,7 @@ static int menu_press(Biing *b, float x, float y) {
         return 1;
     }
     if (menu == MENU_OPTIONS) g_view.menu = menu; /* stays open: several boxes can be ticked */
+    if (menu == MENU_OPTIONS && item == OPTION_MOD_PICK) mod_next();
     menu_apply(menu, item, &g_view.set);
     mod_choice(b);
     if (settings_save(g_view.path, &g_view.set)) fprintf(stderr, "[ERROR] cannot write %s\n", g_view.path);
@@ -677,6 +782,12 @@ static int run_headless_step(Biing *b, const char *arg, const char **wav) {
         g_shot_menu = n >= 0 && n < MENU_COUNT ? n : MENU_NONE;
     } else if (sscanf(arg, "blank:%x", (unsigned *)&n) == 1) {
         g_shot_blank = n & 0xFFFFFF;
+    } else if (sscanf(arg, "room:%d", &n) == 1) {
+        debug_goto_room(b, n);
+    } else if (!strcmp(arg, "debug:open")) {
+        if (!g_debug.open) debug_toggle(&g_debug);
+    } else if (sscanf(arg, "debug:page:%d", &n) == 1) {
+        g_debug.page = n >= 0 && n < DEBUG_PAGES ? n : 0;
     } else if (!strcmp(arg, "trainer:open")) {
         trainer_open(&g_trainer);
     } else if (!strcmp(arg, "trainer:back")) {
@@ -1016,11 +1127,41 @@ static void run_start_window(Biing *b, SDL_Window *win, SDL_Renderer *ren, SDL_T
 
 /* The pad's direction keys step from hotspot to hotspot of the screen shown (host.h); in display coordinates. Hotspots
  * as big as a good part of the screen (the whole office, a map) are no useful stops and are left to the free pointer. */
+/* F12: the debug window, with the mods to choose from as they are now */
+static void debug_open_close(Biing *b) {
+    (void)b;
+    if (!g_debug.open) {
+        static char names[DEBUG_MODS_MAX][64];
+        int n = mod_list(names, DEBUG_MODS_MAX - 1);
+        g_debug.nmods = 0, g_debug.mod_current = 0;
+        g_debug.mods[g_debug.nmods++][0] = 0; /* mods off */
+        for (int i = 0; i < n; i++) {
+            memcpy(g_debug.mods[g_debug.nmods], names[i], 64);
+            if (g_view.set.mods && !strcmp(names[i], g_view.set.mod)) g_debug.mod_current = g_debug.nmods;
+            g_debug.nmods++;
+        }
+    }
+    debug_toggle(&g_debug);
+}
+
+static void debug_action(Biing *b, int act) {
+    if (act == DEBUG_OPEN_TRAINER) trainer_open(&g_trainer);
+    if (act == DEBUG_SHOT) g_screenshot = 1;
+    if (act == DEBUG_PICK_MOD) {
+        const char *name = g_debug.mods[g_debug.mod_pick];
+        g_view.set.mods = name[0] != 0;
+        if (name[0]) memcpy(g_view.set.mod, name, sizeof g_view.set.mod);
+        mod_choice(b);
+        if (settings_save(g_view.path, &g_view.set)) fprintf(stderr, "[ERROR] cannot write %s\n", g_view.path);
+    }
+}
+
 static int pad_targets(void *ctx, PointerTarget *out, int max) {
     Biing *b = ctx;
     int k = 0;
     /* the window build's own menus lie over the desktop's menu bar; an open one takes the keys alone */
     int menus = !g_intro && b->ui.current == SCREEN_DESKTOP;
+    if (g_debug.open) return debug_targets(&g_debug, b, out, max);
     if (g_trainer.open) return trainer_targets(&g_trainer, b, out, max);
     if (menus && g_view.menu != MENU_NONE) return menu_targets(g_view.menu, out, max);
     Rect r[96];
@@ -1053,7 +1194,10 @@ static int run_window(Biing *b, int intro, int inspect) {
     SDL_Window *win;
     SDL_Renderer *ren;
     int window_scale = inspect ? 1 : 2; /* Leave room beside the companion browser. */
-    if (!SDL_CreateWindowAndRenderer("Biing!", SCREEN_W * window_scale, DISPLAY_H * window_scale,
+    int win_w = SCREEN_W * window_scale, win_h = DISPLAY_H * window_scale;
+    const char *env_window = getenv("BIING_DEBUG_WINDOW"); /* WxH: the window's first size, e.g. 1920x1080 */
+    if (env_window && sscanf(env_window, "%dx%d", &win_w, &win_h) != 2) win_w = SCREEN_W * window_scale, win_h = DISPLAY_H * window_scale;
+    if (!SDL_CreateWindowAndRenderer("Biing!", win_w, win_h,
                                      PORTABLE_HANDHELD ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_RESIZABLE, &win, &ren)) {
         fprintf(stderr, "[FAIL] window: %s\n", SDL_GetError());
         return 1;
@@ -1094,6 +1238,14 @@ static int run_window(Biing *b, int intro, int inspect) {
 #endif
     if (inspect && inspector_command(&inspector, b, NULL, stdout)) b->quit = 1;
 
+    /* BIING_DEBUG_ROOM=N: past the title into room N of the debug window's list (debug.h) once the game runs;
+     * BIING_DEBUG_SHOT=MS: a screenshot (F10) MS milliseconds after the start, then the program ends. For pictures
+     * of the window as it is shown, also with SDL_VIDEODRIVER=offscreen. */
+    const char *env_room = getenv("BIING_DEBUG_ROOM"), *env_shot = getenv("BIING_DEBUG_SHOT");
+    int debug_room = env_room && *env_room ? atoi(env_room) : -1, debug_frames = 0;
+    Uint64 debug_shot = env_shot && *env_shot ? SDL_GetTicksNS() + (Uint64)atoi(env_shot) * 1000000u : 0;
+    if (debug_room >= 0 && b->ui.current == SCREEN_TITLE) hotspot(b, SCREEN_TITLE, 1);
+
     int held = 0, trainer_down = 0;
     /* the DOS key queue: the game reads one key per GUI frame (docs/gui.md, "Keyboard"), so an extended key's 0 and
      * its scan code arrive in two successive frames */
@@ -1129,6 +1281,9 @@ static int run_window(Biing *b, int intro, int inspect) {
             /* No Escape quit: the original reads keys only in the high-score name field (docs/gui.md,
              * "Keyboard"); the game is left through the desktop's "Spiel abbrechen" or by closing the window. */
             if (ev.type == SDL_EVENT_KEY_DOWN && g_trainer.open && ev.key.key == SDLK_ESCAPE) trainer_back(&g_trainer);
+            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && !g_intro && ev.key.key == SDLK_F12) debug_open_close(b);
+            if (ev.type == SDL_EVENT_KEY_DOWN && g_debug.open && ev.key.key == SDLK_ESCAPE) debug_open_close(b);
+            if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && ev.key.key == SDLK_F10) g_screenshot = 1;
             if (ev.type == SDL_EVENT_KEY_DOWN) {
                 int code[2], n = dos_key_codes(sdl_dos_key(ev.key.key), (ev.key.mod & SDL_KMOD_CTRL) != 0,
                                                (ev.key.mod & SDL_KMOD_ALT) != 0, (ev.key.mod & SDL_KMOD_SHIFT) != 0, code);
@@ -1159,7 +1314,14 @@ static int run_window(Biing *b, int intro, int inspect) {
                 b->mouse_qx = SDL_clamp((int)(x * 4), 0, 4 * SCREEN_W - 1);
                 b->mouse_qy = SDL_clamp((int)((y - BUFFER_Y) * 4), 0, 4 * SCREEN_H - 1);
                 g_view.hover = menu_item(g_view.menu, x, y);
-                if (g_trainer.open) { /* the trainer takes every press; the game below gets none */
+                if (g_debug.open) { /* the debug window takes every press, as the trainer does */
+                    debug_hover(&g_debug, x, y);
+                    held = 0;
+                    if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_LEFT)
+                        debug_action(b, debug_press(&g_debug, b, x, y));
+                    else if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_RIGHT)
+                        debug_open_close(b);
+                } else if (g_trainer.open) { /* the trainer takes every press; the game below gets none */
                     trainer_hover(&g_trainer, x, y);
                     held = 0;
                     if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev.button.button == SDL_BUTTON_LEFT) {
@@ -1178,7 +1340,7 @@ static int run_window(Biing *b, int intro, int inspect) {
         }
         /* Pausing freezes simulation and UI actions together. Drop held input and queued
          * keys so an edit cannot accidentally trigger a click when play resumes. */
-        if ((inspect && inspector.paused) || g_trainer.open) {
+        if ((inspect && inspector.paused) || g_trainer.open || g_debug.open) {
             held = 0;
             nkeys = 0;
             b->button_held = b->button_countdown = b->button_repeating = 0;
@@ -1187,7 +1349,7 @@ static int run_window(Biing *b, int intro, int inspect) {
         /* Catch up with the 50 Hz timer, one pass of the main loop after each interrupt. */
         Uint64 now = SDL_GetTicksNS();
         trainer_hold(&g_trainer, b, trainer_down, now);
-        int paused = (inspect && inspector.paused) || g_trainer.open;
+        int paused = (inspect && inspector.paused) || g_trainer.open || g_debug.open;
         for (int n = 0; (paused ? inspector.steps > 0 : now >= next) && n < 10 && !b->quit; n++, next += INTERRUPT_NS) {
             biing_interrupt(b, held);
             if (audio && !paused) {
@@ -1204,6 +1366,25 @@ static int run_window(Biing *b, int intro, int inspect) {
         }
         if (paused) next = now + INTERRUPT_NS;
         if (now >= next) next = now + INTERRUPT_NS; /* after a stall, lose time like the game does */
+        if (debug_room >= 0 && ++debug_frames > 60 && b->ui.current != SCREEN_TITLE) {
+            debug_goto_room(b, debug_room);
+            debug_room = -1;
+            const char *env_mouse = getenv("BIING_DEBUG_MOUSE"); /* X,Y: the pointer there, for hover pictures */
+            if (env_mouse) sscanf(env_mouse, "%d,%d", &b->ui.mouse_x, &b->ui.mouse_y);
+        }
+        static int switched;
+        const char *env_switch = getenv("BIING_DEBUG_SWITCH"); /* NAME: that mod 4 s after the start */
+        if (env_switch && !switched && debug_shot && debug_shot - now < (Uint64)atoi(env_shot) * 1000000u - 4000000000u) {
+            switched = 1;
+            memcpy(g_view.set.mod, env_switch, strlen(env_switch) + 1 < sizeof g_view.set.mod ? strlen(env_switch) + 1 : 1);
+            mod_choice(b);
+        }
+        if (debug_shot && now >= debug_shot) {
+            g_screenshot = 1;
+            present(b, ren, tex, display);
+            b->quit = 1;
+            break;
+        }
 
         char title[128];
         snprintf(title, sizeof title, "Biing!%s - day %d, %02d:%02d - screen %d - mouse %d,%d",
@@ -1274,10 +1455,14 @@ int main(int argc, char **argv) {
      * when a fix is on, so the default headless output stays as it was (tools/test_manual.py wants it empty) */
     if (fixes_init(all_fixes, !shot && !control)) return 2;
     static Biing b;
+    const char *draw_log = getenv("BIING_DRAW_LOG");
+    if (draw_log && *draw_log && !(g_draw_log = fopen(draw_log, "w"))) fprintf(stderr, "[ERROR] cannot write %s\n", draw_log);
+    if (g_draw_log) setvbuf(g_draw_log, NULL, _IOLBF, 0); /* complete however the program ends */
     if (biing_open(&b, argv[1])) {
         fprintf(stderr, "[FAIL] %s\n", asset_error());
         return 1;
     }
+    if (g_draw_log && !b.ui.drawn_hook) b.ui.drawn_hook = only_log_drawn, b.ui.drawn_ctx = &b; /* the window's own hook logs too */
     load_cursor(&b);
     int rc = control ? run_control(&b, control_visible) :
              shot ? run_headless_scripted(&b, argv[3], argc - 4, argv + 4) : run_window(&b, intro, inspect);

@@ -5,11 +5,15 @@
 
 
 void settings_load(const char *path, Settings *s) {
-    *s = (Settings){VIEW_SLIGHT, FILTER_SHARP, 0, 0, 0, 1, 1, 1, 1};
+    *s = (Settings){VIEW_SLIGHT, FILTER_SHARP, 0, 0, 0, 1, 1, 1, 1, ""};
     FILE *f = fopen(path, "r");
     if (!f) return;
-    char name[16], value[16];
-    while (fscanf(f, "%15s %15s", name, value) == 2) {
+    char line[256], name[16];
+    while (fgets(line, sizeof line, f)) {
+        int at = 0;
+        if (sscanf(line, "%15s %n", name, &at) != 1 || !at) continue;
+        char *value = line + at; /* the rest of the line: a mod's file name may have spaces */
+        value[strcspn(value, "\r\n")] = 0;
         int on = !strcmp(value, "1");
         if (!strcmp(name, "view") && view_parse(value) >= 0) s->view = view_parse(value);
         else if (!strcmp(name, "filter") && filter_parse(value) >= 0) s->filter = filter_parse(value);
@@ -17,6 +21,8 @@ void settings_load(const char *path, Settings *s) {
         else if (!strcmp(name, "background")) s->background = on;
         else if (!strcmp(name, "autosave")) s->autosave = on;
         else if (!strcmp(name, "mods")) s->mods = on;
+        else if (!strcmp(name, "mod") && !strchr(value, '/') && !strchr(value, '\\'))
+            snprintf(s->mod, sizeof s->mod, "%s", value);
         else if (!strcmp(name, "skip_notice")) s->skip_notice = on;
         else if (!strcmp(name, "skip_intro")) s->skip_intro = on;
         else if (!strcmp(name, "skip_title")) s->skip_title = on;
@@ -30,6 +36,7 @@ int settings_save(const char *path, const Settings *s) {
     int bad = fprintf(f, "view %s\nfilter %s\nskip_notice %d\nskip_intro %d\nskip_title %d\nclean_sound %d\nbackground %d\nautosave %d\nmods %d\n", view_name(s->view),
                       filter_name(s->filter),                      s->skip_notice, s->skip_intro, s->skip_title, s->clean_sound,
                       s->background, s->autosave, s->mods) < 0;
+    if (s->mod[0] && fprintf(f, "mod %s\n", s->mod) < 0) bad = 1;
     return fclose(f) || bad ? -1 : 0;
 }
 
@@ -91,7 +98,7 @@ void menu_apply(int menu, int item, Settings *s) {
     if (item < 0 || item >= menu_items(menu)) return;
     if (menu == MENU_WINDOW && item < VIEW_COUNT) s->view = item;
     else if (menu == MENU_WINDOW) s->filter = item - VIEW_COUNT;
-    if (menu == MENU_OPTIONS) {
+    if (menu == MENU_OPTIONS && item != OPTION_MOD_PICK) {
         int *flag = option(s, item);
         *flag = !*flag;
     }
@@ -125,12 +132,12 @@ void menu_draw(uint32_t *d, const Font *font, const uint8_t *charmap, int menu, 
     /* 0x81: u umlaut in the game's character set */
     static const char *const text[2][MENU_COUNT][1 + WINDOW_ITEMS] = {
         {{"Spielstand", "Laden", "Sichern", "Autosave laden", "Vorigen Autosave laden", "Beenden"},
-         {"Beim Start \x81" "berspringen", "Hinweistext", "Vorspann", "Titelbild", "Ton entrauschen", "Hintergrundger\x84usche", "Autosave jede Minute", "Eigene Bilder (Mods)"},
+         {"Beim Start \x81" "berspringen", "Hinweistext", "Vorspann", "Titelbild", "Ton entrauschen", "Hintergrundger\x84usche", "Autosave jede Minute", "Eigene Bilder (Mods)", "Mod w\x84hlen:"},
          {"Bildformat und Gl\x84ttung", "Leicht gestreckt", "Unverzerrt", "Ganzer Bildschirm", "Original mit Rand",
           "Scharf", "Kanten gegl\x84ttet", "Weich", "Harte Pixel"},
          {"Hilfe", "Trainer"}},
         {{"Saved game", "Load", "Save", "Load autosave", "Load previous autosave", "Quit game"},
-         {"Skip at start", "Notice", "Intro", "Title picture", "Reduce sound noise", "Background sounds", "Autosave every minute", "Own pictures (mods)"},
+         {"Skip at start", "Notice", "Intro", "Title picture", "Reduce sound noise", "Background sounds", "Autosave every minute", "Own pictures (mods)", "Choose mod:"},
          {"Size and smoothing", "Slightly stretched", "Undistorted", "Whole screen", "Original with border",
           "Sharp", "Smoothed edges", "Soft", "Hard pixels"},
          {"Help", "Trainer"}},
@@ -148,6 +155,15 @@ void menu_draw(uint32_t *d, const Font *font, const uint8_t *charmap, int menu, 
         if (i == hover) box(d, x + 3, y + 1, MENU_W - 6, ih - 2, 0xFF000080u), ink = 0xFFFFFFFFu;
         if (menu == MENU_WINDOW && i == VIEW_COUNT) box(d, x + 6, y, MENU_W - 12, 1, 0xFF808080u);
         if (menu == MENU_WINDOW && (i == s->view || i == VIEW_COUNT + s->filter)) box(d, x + 12, y + ih / 2 - 4, 8, 8, ink);
+        if (menu == MENU_OPTIONS && i == OPTION_MOD_PICK) { /* no box: a click goes on to the next mod */
+            char line[128];
+            const char *name = !s->mod[0] ? "-" : !strcmp(s->mod, MODS_FOLDER) ? (english ? "folder" : "Ordner") : s->mod;
+            size_t len = strlen(name), ext = strlen(".biingmod");
+            int shown = (int)(len > ext && !strcmp(name + len - ext, ".biingmod") ? len - ext : len);
+            snprintf(line, sizeof line, "%s %.*s", t[i + 1], shown, name);
+            label(d, font, charmap, line, x + 30, y + (ih - 12) / 2, grey >> i & 1 ? 0xFF808080u : ink);
+            continue;
+        }
         if (menu == MENU_OPTIONS) { /* a check box */
             Settings copy = *s;
             int on = *option(&copy, i);

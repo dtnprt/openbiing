@@ -39,6 +39,22 @@ tools/widescreen_mods.py widens the 22 room backgrounds from your own export wit
 (see the notes at the top of that file); no pictures or models come with the game. "Optionen", "Eigene Bilder (Mods)"
 switches them off and on; a change shows when the screen is drawn anew. Only the numbered images can be replaced so far.
 
+Debug window (keyboard): F12 opens and closes it, Escape or the right button closes it too. It jumps into any of
+the rooms (a room the game has not reached yet is shown as far as its state allows), changes the cash, the hour and
+the day, stops the clock, opens the trainer for every other value and chooses the mod. The game stands still while
+it is open. F10 saves the window's picture as it is shown (larger mod pictures included) as a PNG in
+game/screenshots, at any time; not in the Miyoo Mini build.
+
+Mod files: a whole set of pictures can travel as one file, game/mods/NAME.biingmod. It is a ZIP archive with the
+same paths inside (images/0001.png, ...), stored or deflated, so any ZIP tool can make or open one. Put one or several
+into game/mods; "Optionen", "Mod waehlen" goes through the folder game/mods/images (if there is one) and the mod
+files by name, and the game remembers the choice. Without a choice the folder, or else the first mod file, is used.
+From the source tree, tools/make_mod.py packs a folder of pictures named NNNN.png or NNNN.jpg, in any size, into
+one: python3 tools/make_mod.py pictures export game/mods/comic.biingmod (see the notes at the top of that file
+for where the original sits in a picture of another shape). To move the makings of a mod rather than the mod, the
+same tool writes a source package, NAME.biingsrc: the pictures as they are, where the original sits in each
+(place.json) and the mod's name and scale, in one ZIP file that it builds the mod from again.
+
 MIDI music (SOUND.CFG MCARD GM or ROL): where the system has no synthesizer of its own (Linux, Android, Switch) the
 engine plays the music with a SoundFont. The Linux, Switch and Miyoo Flip packages bring a small one
 (soundfont/default.sf2, TimGM6mb, GPL-2, see soundfont/README.txt); yours takes precedence: put one at game/mods/soundfont.sf2, or several in game/mods/soundfonts/ (the

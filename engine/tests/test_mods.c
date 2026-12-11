@@ -7,6 +7,7 @@
 #include "hires.h"
 #include "mods.h"
 #include "png.h"
+#include "zip_fixture.h"
 
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #c); exit(1); } } while (0)
 
@@ -25,32 +26,32 @@ int main(int argc, char **argv) {
     Image img = {7, 4, 1, 0, 0, IMG_RLE, px, mask, NULL, 0, NULL, 0, 0};
     snprintf(path, sizeof path, "%s/0007.png", dir);
     SDL_RemovePath(path);
-    CHECK(mods_apply(&g, argv[1], &img) == 0); /* no file */
+    CHECK(mods_apply(&g, argv[1], NULL, &img) == 0); /* no file */
 
     /* pixel 0 unchanged keeps index 2 (not its twin 1); pixel 1 becomes a near blue; pixel 2 a gap; pixel 3 filled */
     const uint8_t rgba[16] = {200, 0, 0, 255, 10, 5, 190, 255, 0, 0, 0, 0, 0, 0, 0, 255};
     CHECK(!png_write_rgba(path, 4, 1, rgba));
-    CHECK(mods_apply(&g, argv[1], &img) == 1);
+    CHECK(mods_apply(&g, argv[1], NULL, &img) == 1);
     CHECK(px[0] == 2 && px[1] == 4 && px[3] == 0);
     CHECK(mask[0] && mask[1] && !mask[2] && mask[3]); /* colour 0 inside a run-length image is a colour */
 
     /* colour 0 is transparent in a keyed image: opaque black must take another index, transparency takes 0 */
     uint8_t kp[4] = {3, 3, 3, 3};
     Image keyed = {7, 4, 1, 0, 0, IMG_RAW_40, kp, NULL, NULL, 0, NULL, 0, 0};
-    CHECK(mods_apply(&g, argv[1], &keyed) == 1);
+    CHECK(mods_apply(&g, argv[1], NULL, &keyed) == 1);
     CHECK(kp[0] == 1 && kp[1] == 4 && kp[2] == 0 && kp[3] != 0);
 
     /* an opaque image keeps its pixel under transparency */
     uint8_t op[4] = {3, 3, 3, 3};
     Image opaque = {7, 4, 1, 0, 0, IMG_RAW, op, NULL, NULL, 0, NULL, 0, 0};
-    CHECK(mods_apply(&g, argv[1], &opaque) == 1 && op[2] == 3 && op[3] == 0);
+    CHECK(mods_apply(&g, argv[1], NULL, &opaque) == 1 && op[2] == 3 && op[3] == 0);
 
     /* a palette picture works the same way */
     const uint8_t ix[4] = {3, 3, 1, 4};
     CHECK(!png_write_indexed(path, 4, 1, ix, g.palette, 1));
     uint8_t ip[4] = {1, 3, 2, 1}, im[4] = {1, 1, 1, 1};
     Image from = {7, 4, 1, 0, 0, IMG_RLE, ip, im, NULL, 0, NULL, 0, 0};
-    CHECK(mods_apply(&g, argv[1], &from) == 1 && ip[0] == 3 && ip[1] == 3 && !im[2] && ip[3] == 4);
+    CHECK(mods_apply(&g, argv[1], NULL, &from) == 1 && ip[0] == 3 && ip[1] == 3 && !im[2] && ip[3] == 4);
 
     /* twice the size: the larger picture is kept, its blocks' averages go into the buffer's picture */
     static uint8_t large[8 * 2 * 4];
@@ -59,7 +60,7 @@ int main(int argc, char **argv) {
     CHECK(!png_write_rgba(path, 8, 2, large));
     uint8_t lp[4] = {2, 2, 2, 2};
     Image big = {7, 4, 1, 0, 0, IMG_RAW, lp, NULL, NULL, 0, NULL, 0, 0};
-    CHECK(mods_apply(&g, argv[1], &big) == 1 && big.hik == 2 && big.hi);
+    CHECK(mods_apply(&g, argv[1], NULL, &big) == 1 && big.hik == 2 && big.hi);
     CHECK(lp[1] == 2 && lp[2] == 3 && lp[3] == 3 && big.hi[0] == 0xFFBE0000u && big.hi[1] == 0xFFC80000u);
 
     /* in the window: where the buffer still shows the picture it is replaced, what was drawn over it stays */
@@ -92,7 +93,7 @@ int main(int argc, char **argv) {
     full[0] = 7, full[4 * (SCREEN_W + 3)] = 9;
     CHECK(!png_write_rgba(path, SCREEN_W + 4, 1, full));
     Image back = {7, SCREEN_W, 1, 0, 0, IMG_RAW, row_px, NULL, NULL, 0, NULL, 0, 0};
-    CHECK(mods_apply(&g, argv[1], &back) == 1 && back.hik == 1 && back.wide_side == 2);
+    CHECK(mods_apply(&g, argv[1], NULL, &back) == 1 && back.hik == 1 && back.wide_side == 2);
     CHECK(row_px[0] == 3 && back.hi[0] == 0xFF00C800u && back.wide[0] == 0xFF07C800u);
     CHECK(back.wide[SCREEN_W + 3] == 0xFF09C800u && back.hi[SCREEN_W - 1] == 0xFF00C800u);
     static Surface full_frame;
@@ -113,11 +114,34 @@ int main(int argc, char **argv) {
     CHECK(mods_trim(cache, used, 4, &three[0], 0) == 1 && three[2].hi_dropped && three[0].hi);
     free(three[0].hi);
 
+    /* from a mod file: the same picture inside images/; with a file, the folder is not looked at */
+    const uint8_t blue[16] = {0, 0, 200, 255, 0, 0, 200, 255, 0, 200, 0, 255, 0, 200, 0, 255};
+    char png_path[1200], pack_path[1200];
+    snprintf(png_path, sizeof png_path, "%s/pack.png", argv[1]);
+    snprintf(pack_path, sizeof pack_path, "%s/test.biingmod", argv[1]);
+    CHECK(!png_write_rgba(png_path, 4, 1, blue));
+    size_t png_n = 0;
+    uint8_t *png = SDL_LoadFile(png_path, &png_n);
+    CHECK(png);
+    ZipFixtureEntry entry = {"images/0009.png", png, (uint32_t)png_n, (uint32_t)png_n, zip_fixture_crc(png, png_n), 0};
+    CHECK(!zip_fixture_write(pack_path, &entry, 1, ""));
+    SDL_free(png);
+    ModPack *pack = modpack_open(pack_path);
+    CHECK(pack);
+    uint8_t pp[4] = {1, 1, 1, 1};
+    Image packed = {9, 4, 1, 0, 0, IMG_RAW, pp, NULL, NULL, 0, NULL, 0, 0};
+    CHECK(mods_apply(&g, argv[1], pack, &packed) == 1 && pp[0] == 4 && pp[2] == 3);
+    uint8_t fp[4] = {1, 1, 1, 1};
+    Image folder_only = {7, 4, 1, 0, 0, IMG_RAW, fp, NULL, NULL, 0, NULL, 0, 0};
+    CHECK(mods_apply(&g, argv[1], pack, &folder_only) == 0 && fp[0] == 1);
+    modpack_close(pack);
+    CHECK(SDL_RemovePath(pack_path) && SDL_RemovePath(png_path));
+
     /* the wrong size is refused and changes nothing */
     CHECK(!png_write_rgba(path, 3, 2, rgba));
     uint8_t before[4];
     memcpy(before, ip, 4);
-    CHECK(mods_apply(&g, argv[1], &from) == -1 && !memcmp(before, ip, 4));
+    CHECK(mods_apply(&g, argv[1], NULL, &from) == -1 && !memcmp(before, ip, 4));
     CHECK(SDL_RemovePath(path));
     return 0;
 }

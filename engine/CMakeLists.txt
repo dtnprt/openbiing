@@ -23,7 +23,7 @@ if(WIN32)
 endif()
 
 # Everything that does not need SDL: formats, decoders, frame buffer, text, screen layer, game state.
-add_library(biingcore STATIC src/fixes.c src/assets.c src/gfx.c src/program.c src/text.c src/dulog.c src/game.c src/ranking.c src/world.c src/sim.c src/sim_ai.c src/sim_patients.c src/sim_staff.c src/sim_rooms.c src/sim_schedule.c src/sim_news.c src/sim_news_gen.c src/sim_player.c src/sim_books.c src/estate.c src/estate_ui.c src/personnel.c src/personnel_ui.c src/rooms.c src/rooms_ui.c src/depts.c src/depts_ui.c src/prices.c src/prices_ui.c src/purchase.c src/purchase_ui.c src/bank.c src/bank_ui.c src/report.c src/advice.c src/newspaper.c src/reports_ui.c src/support.c src/support_ui.c src/sim_thugs.c src/garage.c src/sim_race.c src/garage_ui.c src/desktop.c src/desktop_ui.c src/mixer.c src/music.c src/midi.c src/cdaudio.c src/sound.c src/room_sound.c src/sheet.c src/intro.c src/intro_pre.c src/intro_relo.c src/intro_bint.c src/vpx.c src/tutorial.c src/startup.c src/pointer.c src/view.c src/menu.c src/trainer.c src/hires.c)
+add_library(biingcore STATIC src/fixes.c src/assets.c src/gfx.c src/program.c src/text.c src/dulog.c src/game.c src/ranking.c src/world.c src/sim.c src/sim_ai.c src/sim_patients.c src/sim_staff.c src/sim_rooms.c src/sim_schedule.c src/sim_news.c src/sim_news_gen.c src/sim_player.c src/sim_books.c src/estate.c src/estate_ui.c src/personnel.c src/personnel_ui.c src/rooms.c src/rooms_ui.c src/depts.c src/depts_ui.c src/prices.c src/prices_ui.c src/purchase.c src/purchase_ui.c src/bank.c src/bank_ui.c src/report.c src/advice.c src/newspaper.c src/reports_ui.c src/support.c src/support_ui.c src/sim_thugs.c src/garage.c src/sim_race.c src/garage_ui.c src/desktop.c src/desktop_ui.c src/mixer.c src/music.c src/midi.c src/cdaudio.c src/sound.c src/room_sound.c src/sheet.c src/intro.c src/intro_pre.c src/intro_relo.c src/intro_bint.c src/vpx.c src/tutorial.c src/startup.c src/pointer.c src/view.c src/menu.c src/trainer.c src/debug.c src/hires.c src/modpack.c)
 # autosave.c needs SDL for its file operations: it belongs to the programs with a window, not to biingcore
 target_include_directories(biingcore PUBLIC src)
 target_sources(biingcore PRIVATE src/staff_record.c src/control.c src/inspector.c)
@@ -114,6 +114,9 @@ add_executable(test_mods tests/test_mods.c src/mods.c src/png.c)
 target_compile_definitions(test_mods PRIVATE SDL_MAIN_HANDLED)
 target_link_libraries(test_mods PRIVATE biingcore SDL3::SDL3)
 add_test(NAME mods COMMAND test_mods ${CMAKE_CURRENT_BINARY_DIR}/mods-fixture)
+add_executable(test_modpack tests/test_modpack.c)
+target_link_libraries(test_modpack PRIVATE biingcore)
+add_test(NAME modpack COMMAND test_modpack ${CMAKE_CURRENT_BINARY_DIR}/modpack-fixture)
 add_executable(test_autosave tests/test_autosave.c src/autosave.c)
 target_compile_definitions(test_autosave PRIVATE SDL_MAIN_HANDLED)
 target_link_libraries(test_autosave PRIVATE biingcore SDL3::SDL3)

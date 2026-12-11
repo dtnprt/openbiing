@@ -34,17 +34,36 @@ static void average(const SDL_Surface *s, int left, int top, int m, uint8_t out[
     out[3] = (uint8_t)(alpha / (unsigned)(m * m));
 }
 
-int mods_apply(const Game *g, const char *dir, Image *img) {
-    char path[1400];
-    snprintf(path, sizeof path, "%s/images/%04d.png", dir, img->index);
-    if (!SDL_GetPathInfo(path, NULL)) return 0;
-    SDL_Surface *file = SDL_LoadPNG(path);
+/* the picture as RGBA, NULL when there is none (*bad 0) or it cannot be used (*bad 1, logged) */
+static SDL_Surface *load(const char *dir, ModPack *pack, int index, char *path, size_t path_n, int *bad) {
+    SDL_Surface *file = NULL;
+    *bad = 0;
+    if (pack) {
+        snprintf(path, path_n, "images/%04d.png", index);
+        if (!modpack_has(pack, path)) return NULL;
+        size_t n = 0;
+        uint8_t *data = modpack_read(pack, path, &n);
+        if (data) file = SDL_LoadPNG_IO(SDL_IOFromConstMem(data, n), true);
+        free(data);
+    } else {
+        snprintf(path, path_n, "%s/images/%04d.png", dir, index);
+        if (!SDL_GetPathInfo(path, NULL)) return NULL;
+        file = SDL_LoadPNG(path);
+    }
     SDL_Surface *s = file ? SDL_ConvertSurface(file, SDL_PIXELFORMAT_RGBA32) : NULL;
     SDL_DestroySurface(file);
     if (!s) {
         SDL_Log("mod %s: %s", path, SDL_GetError());
-        return -1;
+        *bad = 1;
     }
+    return s;
+}
+
+int mods_apply(const Game *g, const char *dir, ModPack *pack, Image *img) {
+    char path[1400];
+    int bad;
+    SDL_Surface *s = load(dir, pack, img->index, path, sizeof path, &bad);
+    if (!s) return bad ? -1 : 0;
     int m = img->h > 0 ? s->h / img->h : 0;
     int extra = s->w - m * img->w; /* a full-width background may be wider: the rest shows beside the game */
     int fits = m >= 1 && m <= HIRES_MAX && s->h == m * img->h &&

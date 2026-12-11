@@ -4,7 +4,8 @@
 #include <stdint.h>
 
 enum {
-    VIEW_SLIGHT,   /* without the unused rows, up to 15 % stretched into the free space (default) */
+    VIEW_SLIGHT,   /* without the unused rows, up to 15 % stretched into the free space, undistorted beside a
+                    * wider background whose sides fill it (default) */
     VIEW_FIT,      /* without the unused rows, undistorted */
     VIEW_FILL,     /* without the unused rows, over the whole window */
     VIEW_ORIGINAL, /* the whole 640 x 480 display, undistorted */

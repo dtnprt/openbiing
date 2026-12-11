@@ -206,6 +206,14 @@ BIING_COMPAT_FN bool Compat_HideCursor(void) { SDL_ShowCursor(SDL_DISABLE); retu
 #define SDL_DestroySurface SDL_FreeSurface
 BIING_COMPAT_FN SDL_Surface *Compat_LoadPNG(const char *path) { (void)path; return NULL; } /* no PNG reading in SDL2 */
 #define SDL_LoadPNG Compat_LoadPNG
+BIING_COMPAT_FN SDL_Surface *Compat_LoadPNG_IO(SDL_RWops *io, bool closeio) {
+    if (io && closeio) SDL_RWclose(io);
+    return NULL;
+}
+#define SDL_LoadPNG_IO Compat_LoadPNG_IO
+#define SDL_IOFromConstMem(p, n) SDL_RWFromConstMem((p), (int)(n))
+BIING_COMPAT_FN bool Compat_SavePNG(SDL_Surface *s, const char *path) { (void)s, (void)path; return false; } /* no PNG writing */
+#define SDL_SavePNG Compat_SavePNG
 #define SDL_ConvertSurface(s, f) SDL_ConvertSurfaceFormat((s), (f), 0)
 
 #define SDL_StartTextInput(win) (SDL_StartTextInput(), (void)(win))

@@ -27,6 +27,12 @@ pictures, and the tools to make them:
 - `game/mods/images/NNNN.png`: pictures that replace the originals, also larger and wider than 640x400. Nothing
   derived from the game is distributed; `tools/upscale_mods.py` and `tools/widescreen_mods.py` make such pictures
   from your own copy.
+- A debug window (F12): jump into any room, change cash, hour and day, choose the mod; F10 saves screenshots to
+  `game/screenshots`.
+- Mod files: a whole set of pictures in one `game/mods/NAME.biingmod` (a ZIP archive with the same `images/` inside),
+  easy to copy to a phone or handheld; "Optionen" > "Mod wählen" goes through them. `tools/make_mod.py` packs a
+  folder of pictures of any size into one, cut and scaled to the form the engine reads; a source package
+  `NAME.biingsrc` keeps the uncut pictures, their placement (`place.json`) and the mod's details together to move.
 
 ## The trainer in the game
 

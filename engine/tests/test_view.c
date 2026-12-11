@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "menu.h"
 #include "mixer.h"
@@ -58,7 +59,7 @@ int main(int argc, char **argv) {
     remove(argv[1]);
     Settings a, b;
     settings_load(argv[1], &a);
-    CHECK(a.view == VIEW_SLIGHT && a.clean_sound && a.background && a.autosave && a.mods && !a.skip_notice && !a.skip_intro && !a.skip_title);
+    CHECK(a.view == VIEW_SLIGHT && a.clean_sound && a.background && a.autosave && a.mods && !a.skip_notice && !a.skip_intro && !a.skip_title && !a.mod[0]);
     menu_apply(MENU_WINDOW, VIEW_FILL, &a);
     menu_apply(MENU_WINDOW, VIEW_COUNT + FILTER_SOFT, &a);
     menu_apply(MENU_OPTIONS, OPTION_SOUND, &a); /* off */
@@ -69,9 +70,12 @@ int main(int argc, char **argv) {
     menu_apply(MENU_OPTIONS, OPTION_TITLE, &a);
     menu_apply(MENU_OPTIONS, OPTION_TITLE, &a); /* off again */
     menu_apply(MENU_FILE, FILE_QUIT, &a);       /* not a setting */
+    menu_apply(MENU_OPTIONS, OPTION_MOD_PICK, &a); /* the caller's: no box */
+    snprintf(a.mod, sizeof a.mod, "%s", "My Comic.biingmod"); /* a space in the file name */
     CHECK(settings_save(argv[1], &a) == 0);
     settings_load(argv[1], &b);
     CHECK(b.view == VIEW_FILL && b.filter == FILTER_SOFT && !b.clean_sound && !b.background && !b.autosave && !b.mods && !b.skip_notice && b.skip_intro && !b.skip_title);
+    CHECK(!strcmp(b.mod, "My Comic.biingmod"));
 
     CHECK(menu_title(20, 53) == MENU_FILE && menu_title(80, 53) == MENU_OPTIONS);
     CHECK(menu_title(150, 53) == MENU_WINDOW && menu_title(200, 53) == MENU_HELP && menu_title(240, 53) == MENU_NONE && menu_title(80, 80) == MENU_NONE);
@@ -90,7 +94,7 @@ int main(int argc, char **argv) {
         }
     }
     CHECK(menu_item(MENU_OPTIONS, 80, 160) == 2 && menu_item(MENU_OPTIONS, 80, 250) == 5 && menu_item(MENU_OPTIONS, 80, 280) == OPTION_MODS &&
-          menu_item(MENU_OPTIONS, 80, 310) == -1);
+          menu_item(MENU_OPTIONS, 80, 310) == OPTION_MOD_PICK && menu_item(MENU_OPTIONS, 80, 340) == -1);
     CHECK(menu_item(MENU_WINDOW, 150, 180) == 3 && menu_item(MENU_WINDOW, 150, 305) == 7 && menu_item(MENU_NONE, 80, 90) == -1);
     return 0;
 }

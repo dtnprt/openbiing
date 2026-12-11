@@ -68,6 +68,14 @@ its own borrows its group's first picture's (the manifest says which) or is grey
 (every item decoded) and on a synthetic folder in the tests; the pictures were checked by eye only in a sample, the
 Windows program has not been run.
 
+## Debug window
+
+F12 opens a debug window in the window build. Its room jumps use the original's own routine where one shows the room
+in any game; the club, kitchen, garage, reception, bank, pathology, golf and title only draw the background and set
+the screen, so what the room shows then depends on the game's state (a room the player has not built stays without
+its people). The hour and day are set directly, without the clock's own events. F10 screenshots are not available
+in the SDL2 (Miyoo Mini) build.
+
 ## Mods
 
 The window build loads `game/mods/images/NNNN.png` in place of numbered image NNNN. At the original size it is shown
@@ -79,7 +87,12 @@ screen is blanked. A 640 wide picture may be wider still: the sides fill the win
 animation, and only where there are borders. The start programs' sprites and pictures, the fonts and the pointer
 cannot be replaced at higher resolution. Large pictures stay in memory once loaded, up to 192 MB; beyond that the longest unused are dropped and read
 again from their files at the next drawing (a 4x background is about 16 MB).
-`tools/upscale_mods.py` makes such a set with Real-ESRGAN on a desktop computer (Pillow needed). A rejected file is
+`tools/upscale_mods.py` makes such a set with Real-ESRGAN on a desktop computer (Pillow needed). The same pictures
+may come from one mod file `game/mods/NAME.biingmod` instead, a ZIP archive with stored or deflated entries (no
+ZIP64, encryption or split archives; engine/src/modpack.c); "Optionen" > "Mod wählen" picks the folder or one file,
+never several at once, and a SoundFont inside a mod file is not looked for. `tools/make_mod.py` packs pictures of any
+shape, given where the original sits in each; transparency in a picture is kept, so the images drawn over a
+background can be replaced as well. A rejected file is
 reported in the log only. Headless pictures and the other command line programs ignore mods. All
 1,401 exported images of the German disk version read back identical.
 

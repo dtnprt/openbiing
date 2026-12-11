@@ -7,7 +7,12 @@ Arbeit geleistet haben: Engine, Starter, Trainer, Formatwissen und Tests stammen
 ihre Historie und Lizenz (GPL-3.0-only, Copyright (C) 2026 tstone-1). Hinzugekommen sind portable Builds für Linux,
 Windows, Android, Nintendo Switch, Miyoo Flip (Knulli) und Miyoo Mini / Mini Plus (OnionOS, über SDL2), die Bedienung mit
 Steuerkreuz und Pfeiltasten statt Maus, MIDI-Musik über TinySoundFont mit einem SoundFont aus `game/mods` und ein
-optionaler Ordner mit Ersatzbildern (`game/mods/images`) samt Werkzeugen, sie aus der eigenen Kopie zu erzeugen. Es
+optionaler Ordner mit Ersatzbildern (`game/mods/images`) samt Werkzeugen, sie aus der eigenen Kopie zu erzeugen, sowie
+Mod-Dateien (`game/mods/NAME.biingmod`, ein ZIP-Archiv mit denselben `images/`), die einen ganzen Bildersatz in einer
+Datei transportieren; `tools/make_mod.py` packt sie (und ein Quellpaket `NAME.biingsrc` mit den ungeschnittenen Bildern, ihrer Lage
+`place.json` und den Mod-Angaben, aus dem es sie wieder baut), im Menü „Optionen“ > „Mod wählen“ wird gewechselt. Ein
+Debug-Fenster (F12) springt in jeden Raum, ändert Geld, Stunde und Tag und wählt den Mod; F10 legt Bildschirmfotos in
+`game/screenshots` ab. Es
 wird nichts aus dem Spiel selbst verteilt.
 
 ## Der Trainer im Spiel
