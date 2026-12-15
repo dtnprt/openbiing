@@ -12,6 +12,11 @@ tree: that gives a folder containing BIPRO.EXE and DATA. Copy that folder, named
   Miyoo Flip       roms/ports/Biing/game (Knulli)
   Miyoo Mini Plus  Roms/PORTS/Games/Biing/game (OnionOS; started from Games > Ports)
 
+On Windows the installer (Biing-...-windows-setup.exe) does this for you: give it GOG's setup_....exe or the
+installed game's folder.
+
+On handhelds, hold Escape (the Miyoo's Menu button) for a second to leave the game; it saves first if autosave is on.
+
 Menus: open the game's desktop (Bing-Desktop) and use its menu bar. "Datei" loads, saves and quits; "Optionen"
 skips the notice, intro or title picture at the next start and switches "Ton entrauschen" and the background sounds (both on by default); "Fenster" chooses picture size and smoothing. "Hilfe" > "Trainer" opens the trainer: your hospital, staff and patients with the values
 that can be changed (the game stands still meanwhile; Escape or the right button goes one step back). The

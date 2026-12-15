@@ -1,7 +1,7 @@
 #!/bin/sh
 # Biing! (engine) for OnionOS on the Miyoo Mini / Mini Plus, as an entry of Games > Ports.
 # Put this file into Roms/PORTS/Shortcuts and the folder "Biing" into Roms/PORTS/Games (your game folder goes into
-# Biing/game). Buttons: D-pad selects, A and B = left click, Y or Select = right click, Menu = leave.
+# Biing/game). Buttons: D-pad selects, A and B = left click, Y or Select = right click, hold Menu (Escape) for a second = leave.
 # What the port does is written to Roms/PORTS/Games/Biing/log.txt.
 
 # main configuration :

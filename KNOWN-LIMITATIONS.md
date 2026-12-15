@@ -31,7 +31,8 @@ staff and patients only, with the browser trainer's limits.
 
 The Miyoo Mini Plus (OnionOS) build runs on the firmware's own SDL2 through `engine/compat/sdl2`: it has been
 started on a device (picture, sound and direction keys work), but has no pictures from `game/mods` (SDL2 cannot read
-PNG) and has not been played through. The Miyoo Flip (Knulli) build has run on a device only briefly.
+PNG) and has not been played through. Handhelds leave the game when Escape is held for one second (the Menu button, if
+the device sends Escape; every key pressed is named in the log, `[INFO] key ...`). The Miyoo Flip (Knulli) build has run on a device only briefly.
 
 The Switch build only compiles: it has not run on a console or emulator. The macOS script and workflow have not been
 run yet. Sound has not been judged by ear after the changes below, gamepad input has no device test, and MIDI music on Linux, Android and Switch
@@ -67,6 +68,11 @@ game screens' palette; where a screen shows one with other colours, the file doe
 its own borrows its group's first picture's (the manifest says which) or is grey. Run on the German disk version 1.4
 (every item decoded) and on a synthetic folder in the tests; the pictures were checked by eye only in a sample, the
 Windows program has not been run.
+
+The Windows installer (`build.sh installer`) has run only under Wine and without its windows: silent installs from
+both GOG Linux installers (German, English) gave a game folder that starts and shows the same picture as the Linux
+build; uninstalling keeps the game folder (saved games). GOG's Windows `setup_*.exe` (unpacked with innoextract 1.9),
+the choose-a-source page and the search for an installed GOG game in the registry have not been tried.
 
 ## Debug window
 

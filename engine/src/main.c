@@ -354,6 +354,7 @@ static void view_close(void) {
     SDL_DestroyTexture(g_view.large);
     SDL_DestroyTexture(g_view.wide);
     g_view.big = g_view.step = g_view.large = g_view.wide = NULL;
+    g_view.step_k = 0;
     g_view.wide_of = NULL;
     modpack_close(g_view.pack);
     g_view.pack = NULL;
@@ -382,8 +383,9 @@ static void enlarge(SDL_Renderer *ren, SDL_Texture *tex, const uint32_t *display
     int k = filter == FILTER_SHARP || filter == FILTER_EDGES ? view_prescale(sx, sy) : 1;
     if (k > 1) {
         int w = SCREEN_W * zoom * k, h = DISPLAY_H * zoom * k;
-        if (g_view.step_k != zoom * k) SDL_DestroyTexture(g_view.step), g_view.step = NULL;
-        if (!g_view.step) {
+        /* tried once per size: a driver with a size limit (the Miyoo Mini's 800 x 600) refuses it for good */
+        if (g_view.step_k != zoom * k) {
+            SDL_DestroyTexture(g_view.step);
             g_view.step = SDL_CreateTexture(ren, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_TARGET, w, h);
             g_view.step_k = zoom * k;
         }
@@ -1247,6 +1249,7 @@ static int run_window(Biing *b, int intro, int inspect) {
     if (debug_room >= 0 && b->ui.current == SCREEN_TITLE) hotspot(b, SCREEN_TITLE, 1);
 
     int held = 0, trainer_down = 0;
+    Uint64 menu_held = 0; /* when Escape went down, while it is held (handhelds) */
     /* the DOS key queue: the game reads one key per GUI frame (docs/gui.md, "Keyboard"), so an extended key's 0 and
      * its scan code arrive in two successive frames */
     int keys[32], nkeys = 0, drop_text = 0;
@@ -1268,6 +1271,10 @@ static int run_window(Biing *b, int intro, int inspect) {
             }
         }
         SDL_Event ev;
+        if (menu_held && SDL_GetTicks() - menu_held >= 1000) {
+            if (g_view.set.autosave && !inspect) autosave_leave(&g_view.autosave, b);
+            b->quit = 1;
+        }
         while (portable_poll(win, ren, &ev)) {
             events = 1; /* an exposed, resized or resumed window needs its picture again */
             if (g_view.set.autosave && !inspect &&
@@ -1275,6 +1282,13 @@ static int run_window(Biing *b, int intro, int inspect) {
                  ev.type == SDL_EVENT_WILL_ENTER_BACKGROUND || ev.type == SDL_EVENT_TERMINATING))
                 autosave_leave(&g_view.autosave, b);
             if (ev.type == SDL_EVENT_QUIT) b->quit = 1;
+            if (PORTABLE_HANDHELD && (ev.type == SDL_EVENT_KEY_DOWN || ev.type == SDL_EVENT_KEY_UP)) {
+                /* Handhelds have no window to close: Escape (the Miyoo's Menu button) held for a second leaves the
+                 * game. The log names every key, since what a device's buttons send is only known from there. */
+                if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat)
+                    fprintf(stderr, "[INFO] key %s (%d)\n", SDL_GetKeyName(ev.key.key), (int)ev.key.key);
+                if (ev.key.key == SDLK_ESCAPE) menu_held = ev.type == SDL_EVENT_KEY_DOWN ? (menu_held ? menu_held : SDL_GetTicks()) : 0;
+            }
             /* A release can occur in another application after focus loss. Mouse leave alone
              * must not cancel a hold, since the host can capture a drag outside the window. */
             if (ev.type == SDL_EVENT_WINDOW_FOCUS_LOST) held = 0;
