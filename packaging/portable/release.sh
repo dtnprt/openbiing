@@ -37,6 +37,7 @@ goes into the \`game\` folder next to the program (see PLAYING.txt in each packa
 |---|---|
 | \`Biing-$VERSION-linux-x86_64.tar.gz\` | Linux (x86-64) |
 | \`Biing-$VERSION-windows-x86_64.zip\` | Windows (x86-64) |
+| \`Biing-$VERSION-windows-setup.exe\` | Windows installer that unpacks your own GOG copy |
 | \`Biing-$VERSION-android.apk\` | Android (signed with a debug key) |
 | \`Biing-$VERSION-switch.zip\` | Nintendo Switch (homebrew) |
 | \`Biing-$VERSION-miyoo-flip-knulli.zip\` | Miyoo Flip with Knulli |

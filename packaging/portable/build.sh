@@ -2,7 +2,7 @@
 # Portable builds of the engine: one self-contained program per platform that looks for the player's game folder
 # next to itself (engine/src/portable.h). No game files go into any package.
 #
-#   packaging/portable/build.sh linux|windows|android|switch|miyoo|miyoomini|all
+#   packaging/portable/build.sh linux|windows|installer|android|switch|miyoo|miyoomini|all
 #
 # Linux, Windows and Switch build inside containers (podman or docker); Android uses a local SDK and NDK
 # (ANDROID_HOME, ANDROID_NDK_HOME). macOS is built on a Mac: packaging/portable/macos.sh.
@@ -27,7 +27,7 @@ fetch() { # file sha256
 
 in_container() { # image script
     [ -n "$ENGINE" ] || { echo "needs podman or docker" >&2; exit 1; }
-    "$ENGINE" run --rm -v "$ROOT:/src" -w /src "$1" bash -euo pipefail "/src/packaging/portable/$2"
+    "$ENGINE" run --rm -v "$ROOT:/src" -w /src -e VERSION="$VERSION" "$1" bash -euo pipefail "/src/packaging/portable/$2"
 }
 
 notes() { # folder
@@ -39,6 +39,11 @@ notes() { # folder
 soundfont() { # folder of the package; only where the system has no synthesizer. Not Windows/macOS (a bundled one would
     # replace theirs, midi_host.c), not Android (no soundfont/ next to the program), not the Mini (speed untested)
     DL=$DL bash packaging/portable/soundfont.sh "$1/soundfont"
+}
+
+fetch_url() { # file url sha256
+    if [ ! -f "$DL/$1" ]; then curl -sSfL -o "$DL/$1.part" "$2" && mv "$DL/$1.part" "$DL/$1"; fi
+    echo "$3  $DL/$1" | sha256sum --check --quiet
 }
 
 sdl_source() {
@@ -71,6 +76,24 @@ windows() {
     notes "$d"
     rm -f "$OUT/Biing-$VERSION-windows-x86_64.zip"
     (cd "$WORK/stage" && python3 -m zipfile -c "$OUT/Biing-$VERSION-windows-x86_64.zip" Biing-windows-x86_64)
+}
+
+# Windows installer: the windows package plus what imports the player's GOG copy (embeddable Python, innoextract)
+installer() {
+    [ -f "$OUT/Biing-$VERSION-windows-x86_64.zip" ] || windows
+    local t=$WORK/installer
+    rm -rf "$t" && mkdir -p "$t/import"
+    fetch_url python-3.13.1-embed-amd64.zip https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip \
+        7b7923ff0183a8b8fca90f6047184b419b108cb437f75fc1c002f9d2f8bcec16
+    fetch_url innoextract-1.9-windows.zip https://constexpr.org/innoextract/files/innoextract-1.9-windows.zip \
+        6989342c9b026a00a72a38f23b62a8e6a22cc5de69805cf47d68ac2fec993065
+    python3 -m zipfile -e "$DL/python-3.13.1-embed-amd64.zip" "$t/import"
+    python3 -m zipfile -e "$DL/innoextract-1.9-windows.zip" "$t/innoextract"
+    cp "$t/innoextract/innoextract.exe" "$t/import/"
+    cp -r "$t/innoextract/license" "$t/import/innoextract-license"
+    cp tools/setup_game.py tools/biing_cdrom.py packaging/portable/windows-installer/import_game.py "$t/import/"
+    in_container docker.io/library/ubuntu:24.04 in-installer.sh
+    cp "$t/setup.exe" "$OUT/Biing-$VERSION-windows-setup.exe"
 }
 
 switch() {
@@ -121,8 +144,8 @@ android() {
 }
 
 case "${1:-}" in
-    linux|windows|switch|android|miyoo|miyoomini) "$1" ;;
-    all) linux; windows; android; switch; miyoo; miyoomini ;;
-    *) echo "usage: $0 linux|windows|android|switch|miyoo|miyoomini|all" >&2; exit 2 ;;
+    linux|windows|installer|switch|android|miyoo|miyoomini) "$1" ;;
+    all) linux; windows; installer; android; switch; miyoo; miyoomini ;;
+    *) echo "usage: $0 linux|windows|installer|android|switch|miyoo|miyoomini|all" >&2; exit 2 ;;
 esac
 ls -l "$OUT"

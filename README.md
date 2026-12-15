@@ -169,10 +169,13 @@ The launcher offers **Skip intro**; the source startup accepts `--no-intro`.
 
 ## Portable builds
 
-`packaging/portable/build.sh linux|windows|android|switch|miyoo|miyoomini` (and `packaging/portable/macos.sh` on a Mac, or the
+`packaging/portable/build.sh linux|windows|installer|android|switch|miyoo|miyoomini` (and `packaging/portable/macos.sh` on a Mac, or the
 "Portable packages" workflow) make self-contained programs that look for a `game` folder next to themselves and
 accept gamepad and touch input. How to play them: [PLAYING.txt](packaging/portable/PLAYING.txt). No game files are
 packaged. Linux, Windows, Switch and the Miyoo builds build in podman or docker containers, Android with a local SDK and NDK.
+`installer` makes the Windows setup program (NSIS, `packaging/portable/windows-installer`): it installs the engine per user
+and unpacks the player's own GOG copy (GOG's `setup_*.exe` through innoextract, the Linux `.sh`, a ZIP or the installed
+game's folder) into its `game` folder with `tools/setup_game.py` and an embedded Python. It contains no game files.
 `packaging/portable/release.sh` builds all of them and publishes a release.
 
 ## Build and test without game files
